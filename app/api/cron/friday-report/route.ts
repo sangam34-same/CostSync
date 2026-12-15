@@ -13,7 +13,9 @@ export async function GET(req: Request) {
   const res = await db().execute(sql`
     SELECT
       (SELECT count(*) FROM pending_changes WHERE created_at > now() - interval '7 days')::int                          AS proposed,
-      (SELECT count(*) FROM pending_changes WHERE status = 'approved' AND decided_at > now() - interval '7 days')::int  AS approved,
+      (SELECT count(*) FROM pending_changes WHERE decision = 'pass'   AND decided_at > now() - interval '7 days')::int  AS passed,
+      (SELECT count(*) FROM pending_changes WHERE decision = 'split'  AND decided_at > now() - interval '7 days')::int  AS split,
+      (SELECT count(*) FROM pending_changes WHERE decision = 'absorb' AND decided_at > now() - interval '7 days')::int  AS absorbed,
       (SELECT count(*) FROM pending_changes WHERE status = 'rejected' AND decided_at > now() - interval '7 days')::int  AS rejected,
       (SELECT count(*) FROM pending_changes WHERE status = 'expired'  AND decided_at > now() - interval '7 days')::int  AS expired,
       (SELECT count(*) FROM pending_changes WHERE status = 'pending')::int                                              AS waiting,
@@ -26,7 +28,8 @@ export async function GET(req: Request) {
   const text = [
     "<b>📊 CostSync weekly report</b>",
     `Price proposals: ${r.proposed}`,
-    `Approved ${r.approved} · Rejected ${r.rejected} · Expired ${r.expired}`,
+    `Passed on ${r.passed} · Split ${r.split} · Absorbed ${r.absorbed}`,
+    `Rejected ${r.rejected} · Expired ${r.expired}`,
     `Still waiting for you: ${r.waiting}`,
     `Orders: ${r.orders} · Revenue: ${c} ${Number(r.revenue).toFixed(2)}`,
     `Products with 5 or fewer in stock: ${r.low_stock}`,

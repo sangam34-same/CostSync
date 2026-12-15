@@ -15,7 +15,18 @@ type Pending = {
   status: string;
   createdAt: string;
   market: { source: string; lowest: number | null; note?: string } | null;
+  options: Record<"pass" | "split" | "absorb", { price: number; marginPct: number; belowMin: boolean; label: string | null }> | null;
+  decision: "pass" | "split" | "absorb" | null;
+  finalPrice: number | null;
+  quote: string | null;
 };
+
+const CHOICES = [
+  { action: "pass", label: "Pass on", cls: "good" },
+  { action: "split", label: "Split", cls: "primary" },
+  { action: "absorb", label: "Absorb", cls: "" },
+] as const;
+const DECISION_TEXT: Record<string, string> = { pass: "Passed on", split: "Split", absorb: "Absorbed" };
 type Audit = { id: number; ts: string; event: string; sku: string | null; actor: string; details: unknown };
 
 const KEY_STORE = "costsync-owner-key";
@@ -152,20 +163,37 @@ export default function OwnerPanel() {
         ) : (
           <table>
             <thead>
-              <tr><th>Product</th><th>Cost</th><th>Price</th><th>Market</th><th>Source</th><th /></tr>
+              <tr><th>Product</th><th>Cost</th><th>Choices</th><th>Market</th><th>Source</th><th /></tr>
             </thead>
             <tbody>
               {pending.map((p) => (
                 <tr key={p.id}>
                   <td><b>{p.name ?? p.sku}</b><div className="muted">{p.sku}</div></td>
                   <td>{p.oldCost.toFixed(2)} → {p.newCost.toFixed(2)}</td>
-                  <td>{p.oldPrice.toFixed(2)} → <b>{p.proposedPrice.toFixed(2)}</b>{p.offerLabel && <div><span className="badge">{p.offerLabel}</span></div>}</td>
+                  <td>
+                    <div className="muted">now {p.oldPrice.toFixed(2)}</div>
+                    {p.options
+                      ? CHOICES.map((c) => (
+                          <div key={c.action}>
+                            {c.label}: <b>{p.options![c.action].price.toFixed(2)}</b>{" "}
+                            <span className="muted" style={{ color: p.options![c.action].belowMin ? "var(--bad)" : undefined }}>
+                              ({p.options![c.action].marginPct.toFixed(1)}%{p.options![c.action].belowMin ? " ⚠️" : ""})
+                            </span>
+                          </div>
+                        ))
+                      : <b>{p.proposedPrice.toFixed(2)}</b>}
+                    {p.quote && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>✅ “{p.quote}”</div>}
+                  </td>
                   <td className="muted">{p.market?.lowest != null ? `lowest ${p.market.lowest.toFixed(2)} (${p.market.source})` : p.market?.note ?? "—"}</td>
                   <td className="muted">{p.source}</td>
                   <td>
                     <div className="row">
-                      <button className="good" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "approve" }) }), () => "Approved.")}>Approve</button>
-                      <button className="bad" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "reject" }) }), () => "Rejected.")}>Reject</button>
+                      {CHOICES.map((c) => (
+                        <button key={c.action} className={c.cls} disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: c.action }) }), () => `${c.label}: done.`)}>
+                          {c.label}
+                        </button>
+                      ))}
+                      <button className="bad" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "reject" }) }), () => "Rejected. Nothing changed.")}>Reject</button>
                     </div>
                   </td>
                 </tr>
@@ -192,7 +220,12 @@ export default function OwnerPanel() {
           <thead><tr><th>When</th><th>SKU</th><th>Price</th><th>Status</th></tr></thead>
           <tbody>
             {recent.map((r) => (
-              <tr key={r.id}><td className="muted">{new Date(r.createdAt).toLocaleString()}</td><td>{r.sku}</td><td>{r.oldPrice.toFixed(2)} → {r.proposedPrice.toFixed(2)}</td><td>{r.status}</td></tr>
+              <tr key={r.id}>
+                <td className="muted">{new Date(r.createdAt).toLocaleString()}</td>
+                <td>{r.sku}</td>
+                <td>{r.oldPrice.toFixed(2)} → {(r.finalPrice ?? r.proposedPrice).toFixed(2)}</td>
+                <td>{r.decision ? DECISION_TEXT[r.decision] : r.status}</td>
+              </tr>
             ))}
           </tbody>
         </table>

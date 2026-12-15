@@ -16,7 +16,8 @@ export async function GET(req: Request) {
 
   const [decisions, history] = await Promise.all([
     db().execute(sql`
-      SELECT c.decided_at, c.status, c.source, c.supplier, c.old_price, c.proposed_price, coalesce(p.name, c.sku) AS product
+      SELECT c.decided_at, c.status, c.decision, c.source, c.supplier, c.old_price, c.proposed_price, c.final_price,
+             coalesce(p.name, c.sku) AS product
         FROM pending_changes c LEFT JOIN products p ON p.sku = c.sku
        WHERE c.status IN ('approved', 'rejected') ${sku ? sql`AND c.sku = ${sku}` : sql``}
        ORDER BY c.decided_at DESC LIMIT 100
@@ -35,9 +36,11 @@ export async function GET(req: Request) {
         product: r.product,
         supplier: r.supplier ?? "",
         channel: r.source,
-        decision: r.status === "approved" ? "approved" : "reject",
+        // pass / split / absorb / reject: the shop's Owner view shows these as Passed on, Split, Absorbed, Rejected
+        decision: r.status === "rejected" ? "reject" : (r.decision ?? "approved"),
         oldPrice: Number(r.old_price),
-        newPrice: Number(r.proposed_price),
+        // the price that was applied; for a rejection, the price that was proposed
+        newPrice: Number(r.final_price ?? r.proposed_price),
       })),
       history: (history.rows as Record<string, unknown>[]).map((r) => ({
         sku: r.sku,

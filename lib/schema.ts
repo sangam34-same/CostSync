@@ -10,6 +10,7 @@ import {
   primaryKey,
   index,
 } from "drizzle-orm/pg-core";
+import type { Decision, PriceOptions } from "./decisions";
 
 export const products = pgTable("products", {
   sku: text("sku").primaryKey(),
@@ -45,6 +46,11 @@ export const pendingChanges = pgTable(
     supplier: text("supplier"),
     /** The exact line from the supplier message the new cost was read from. */
     quote: text("quote"),
+    /** Prices for pass / split / absorb, worked out when the proposal is made (lib/decisions.ts). */
+    options: jsonb("options").$type<PriceOptions>(),
+    /** What the owner chose: pass, split or absorb (null while pending or when rejected). */
+    decision: text("decision").$type<Decision>(),
+    finalPrice: doublePrecision("final_price"),
     status: text("status").$type<PendingStatus>().notNull().default("pending"),
     telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

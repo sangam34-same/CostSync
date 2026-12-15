@@ -14,6 +14,7 @@ import { newCostFrom, priceFromCost } from "./pricing";
 import { applyEnding, offerLabel } from "./psychology";
 import { checkMarket, type MarketResult } from "./market";
 import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
+import { DECISION_LABEL, priceOptions, type Decision } from "./decisions";
 import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
 import { approvalButtons, cardText, editCard, escapeHtml, sendOwner } from "./telegram";
 
@@ -92,6 +93,15 @@ export async function processSupplierInput(input: SupplierInput, source: string)
     }
     const proposed = applyEnding(base, ending);
     const label = offerLabel({ oldPrice: product.price, newPrice: proposed, lowestMarket: market.lowest });
+    const options = priceOptions({
+      oldPrice: product.price,
+      proposedPrice: proposed,
+      newCost,
+      vatPct,
+      minMarginPct: product.minMarginPct,
+      ending,
+      lowestMarket: market.lowest,
+    });
 
     const pending = await createPending({
       sku: product.sku,
@@ -104,11 +114,12 @@ export async function processSupplierInput(input: SupplierInput, source: string)
       source,
       supplier: extraction.supplier ?? null,
       quote: line.quote ?? null,
+      options,
     });
 
     try {
-      const msg = await sendOwner(cardText(pending, product.name, market), {
-        reply_markup: approvalButtons(pending.id),
+      const msg = await sendOwner(cardText(pending, product.name, market, undefined, product.minMarginPct), {
+        reply_markup: approvalButtons(pending.id, options),
       });
       if (msg) await setTelegramMessage(pending.id, msg.message_id);
     } catch (e) {
@@ -133,9 +144,11 @@ export async function processSupplierInput(input: SupplierInput, source: string)
   return result;
 }
 
+export type Action = Decision | "reject";
+
 /** Shared by the Telegram buttons and the owner panel. Edits the card either way. */
-export async function decide(key: string, action: "approve" | "reject", actor: string): Promise<DecisionResult> {
-  const res = action === "approve" ? await approve(key, actor) : await reject(key, actor);
+export async function decide(key: string, action: Action, actor: string): Promise<DecisionResult> {
+  const res = action === "reject" ? await reject(key, actor) : await approve(key, actor, action);
   if (res.ok) {
     const row = res.row;
     let name = row.productName;
@@ -144,7 +157,13 @@ export async function decide(key: string, action: "approve" | "reject", actor: s
       name = p?.name ?? row.sku;
     }
     if (row.telegramMessageId) {
-      const status = action === "approve" ? `✅ <b>Approved</b> by ${escapeHtml(actor)}. Shop price updated.` : `❌ <b>Rejected</b> by ${escapeHtml(actor)}. Price unchanged.`;
+      const status =
+        action === "reject"
+          ? `❌ <b>Rejected</b> by ${escapeHtml(actor)}. Nothing changed.`
+          : `✅ <b>${DECISION_LABEL[action]}</b> by ${escapeHtml(actor)}. ` +
+            (row.finalPrice != null && Math.abs(row.finalPrice - row.oldPrice) >= 0.005
+              ? `Shop price is now ${settings.currency()} ${row.finalPrice.toFixed(2)}.`
+              : `Shop price unchanged; cost updated.`);
       await editCard(row.telegramMessageId, cardText(row, name, (row.market as MarketResult) ?? null, status));
     }
   }

@@ -27,9 +27,9 @@ export async function GET(req: Request) {
   });
 }
 
-const Decision = z.object({ id: z.string().min(4).max(32), action: z.enum(["approve", "reject"]) });
+const Decision = z.object({ id: z.string().min(4).max(32), action: z.enum(["pass", "split", "absorb", "reject"]) });
 
-/** Owner only: approve or reject from the website (same transaction as Telegram). */
+/** Owner only: pass on, split, absorb or reject from the website (same transaction as Telegram). */
 export async function POST(req: Request) {
   if (!isOwner(req)) return unauthorized();
   const parsed = Decision.safeParse(await req.json().catch(() => null));

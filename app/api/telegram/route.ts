@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { isOwnerChat, isTelegram, unauthorized } from "@/lib/auth";
 import { claimMessage } from "@/lib/processed";
 import { decide, processSupplierInput } from "@/lib/pipeline";
-import { answerCallback, downloadFile, sendOwner } from "@/lib/telegram";
+import { BUTTON_CODES, answerCallback, downloadFile, sendOwner } from "@/lib/telegram";
+import { DECISION_LABEL } from "@/lib/decisions";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ type TgUpdate = {
 
 const HELP =
   "Send me a supplier price update as text, a photo of a bill, or a PDF. " +
-  "I will propose new prices and wait for your Approve or Reject.";
+  "I will propose new prices and wait for you to pick Pass on, Split, Absorb or Reject.";
 
 /** Telegram webhook. Answers 200 at once; the work continues in after(). */
 export async function POST(req: Request) {
@@ -53,11 +54,12 @@ async function handle(update: TgUpdate) {
       await answerCallback(cb.id, "Only the shop owner can decide.");
       return;
     }
-    const m = cb.data?.match(/^(ap|rj):([A-Za-z0-9_-]{4,32})$/);
+    const m = cb.data?.match(/^(pa|ap|sp|ab|rj):([A-Za-z0-9_-]{4,32})$/);
     if (!m) return answerCallback(cb.id, "Unknown button.");
+    const action = BUTTON_CODES[m[1] as keyof typeof BUTTON_CODES];
     const actor = cb.from.username ? `@${cb.from.username}` : cb.from.first_name ?? "owner";
-    const res = await decide(m[2], m[1] === "ap" ? "approve" : "reject", actor);
-    if (res.ok) return answerCallback(cb.id, m[1] === "ap" ? "Approved. Shop price updated." : "Rejected.");
+    const res = await decide(m[2], action, actor);
+    if (res.ok) return answerCallback(cb.id, action === "reject" ? "Rejected. Nothing changed." : `${DECISION_LABEL[action]}: done.`);
     const why = res.reason === "already_decided" ? `Already ${res.status}.` : res.reason === "expired" ? "This proposal expired." : "Not found.";
     return answerCallback(cb.id, why);
   }

@@ -6,6 +6,7 @@ import { audit } from "./audit";
 import { settings } from "./env";
 import { editCard, escapeHtml } from "./telegram";
 import type { PendingChange } from "./schema";
+import { isDecision, type Decision } from "./decisions";
 
 export function newKey(): string {
   // 8 url-safe chars; fits easily in Telegram's 64-byte callback_data
@@ -53,63 +54,59 @@ async function whyNot(key: string): Promise<DecisionResult> {
 }
 
 /**
- * Approves in ONE SQL statement: claim the pending row (only if still pending and not
- * too old), update the product, write price history and the audit row. A second tap
- * finds status <> 'pending' and changes nothing.
+ * Applies the owner's choice (pass, split or absorb) in ONE SQL statement: claim the pending row
+ * (only if still pending and not too old), set the product's cost and the chosen price, write
+ * price history (only when the price really changes) and the audit row. A second tap finds
+ * status <> 'pending' and changes nothing.
  */
-export async function approve(key: string, actor: string): Promise<DecisionResult> {
+export async function approve(key: string, actor: string, decision: Decision = "pass"): Promise<DecisionResult> {
+  if (!isDecision(decision)) return { ok: false, reason: "not_found" };
   const hours = Math.round(settings.pendingExpiryHours());
   const result = await db().execute(sql`
     WITH claimed AS (
       UPDATE pending_changes
-         SET status = 'approved', decided_at = now()
+         SET status = 'approved',
+             decision = ${decision}::text,
+             final_price = coalesce((options -> ${decision}::text ->> 'price')::float8,
+                                    CASE WHEN ${decision}::text = 'absorb' THEN old_price ELSE proposed_price END),
+             decided_at = now()
        WHERE id = ${key}
          AND status = 'pending'
          AND created_at > now() - make_interval(hours => ${hours}::int)
       RETURNING *
     ), upd AS (
       UPDATE products p
-         SET price = c.proposed_price, cost = c.new_cost, offer_label = c.offer_label, updated_at = now()
+         SET price = c.final_price,
+             cost = c.new_cost,
+             offer_label = CASE WHEN c.options IS NULL THEN c.offer_label ELSE c.options -> ${decision}::text ->> 'label' END,
+             updated_at = now()
         FROM claimed c
        WHERE p.sku = c.sku
-      RETURNING p.sku, p.name
+      RETURNING p.sku
     ), hist AS (
       INSERT INTO price_history (sku, old_price, new_price, approved_by)
-      SELECT sku, old_price, proposed_price, ${actor} FROM claimed
+      SELECT sku, old_price, final_price, ${actor} FROM claimed WHERE abs(final_price - old_price) >= 0.005
     ), aud AS (
       INSERT INTO audit_log (event, sku, details, actor)
-      SELECT 'price_approved', sku,
-             jsonb_build_object('pending_id', id, 'old_price', old_price, 'new_price', proposed_price, 'new_cost', new_cost),
+      SELECT 'price_' || ${decision}::text, sku,
+             jsonb_build_object('pending_id', id, 'decision', ${decision}::text, 'old_price', old_price,
+                                'new_price', final_price, 'new_cost', new_cost),
              ${actor}
         FROM claimed
     )
-    SELECT c.id, c.sku, c.old_cost, c.new_cost, c.old_price, c.proposed_price, c.offer_label, c.market,
-           c.source, c.supplier, c.quote, c.status, c.telegram_message_id, c.created_at, c.decided_at, u.name AS product_name
-      FROM claimed c LEFT JOIN upd u ON u.sku = c.sku
+    SELECT c.id FROM claimed c
   `);
-  const r = result.rows[0] as Record<string, unknown> | undefined;
-  if (!r) return whyNot(key);
-  return {
-    ok: true,
-    row: {
-      id: String(r.id),
-      sku: String(r.sku),
-      oldCost: Number(r.old_cost),
-      newCost: Number(r.new_cost),
-      oldPrice: Number(r.old_price),
-      proposedPrice: Number(r.proposed_price),
-      offerLabel: (r.offer_label as string | null) ?? null,
-      market: r.market ?? null,
-      source: String(r.source),
-      supplier: (r.supplier as string | null) ?? null,
-      quote: (r.quote as string | null) ?? null,
-      status: "approved",
-      telegramMessageId: r.telegram_message_id == null ? null : Number(r.telegram_message_id),
-      createdAt: new Date(r.created_at as string),
-      decidedAt: new Date(r.decided_at as string),
-      productName: (r.product_name as string | null) ?? null,
-    },
-  };
+  if (!result.rows[0]) return whyNot(key);
+  return withName(key);
+}
+
+async function withName(key: string): Promise<DecisionResult> {
+  const [r] = await db()
+    .select({ row: schema.pendingChanges, name: schema.products.name })
+    .from(schema.pendingChanges)
+    .leftJoin(schema.products, eq(schema.products.sku, schema.pendingChanges.sku))
+    .where(eq(schema.pendingChanges.id, key));
+  return { ok: true, row: { ...r.row, productName: r.name ?? null } };
 }
 
 export async function reject(key: string, actor: string): Promise<DecisionResult> {

@@ -3,6 +3,7 @@ import { env, requireEnv, settings } from "./env";
 import type { PendingChange } from "./schema";
 import type { MarketResult } from "./market";
 import { pctChange } from "./pricing";
+import { DECISIONS, DECISION_LABEL, type Decision, type PriceOptions } from "./decisions";
 
 const api = (method: string) => `https://api.telegram.org/bot${requireEnv("TELEGRAM_BOT_TOKEN")}/${method}`;
 
@@ -39,17 +40,26 @@ const money = (n: number) => `${settings.currency()} ${n.toFixed(2)}`;
 
 export function cardText(
   p: Pick<PendingChange, "sku" | "oldCost" | "newCost" | "oldPrice" | "proposedPrice" | "offerLabel" | "source"> &
-    Partial<Pick<PendingChange, "supplier" | "quote">>,
+    Partial<Pick<PendingChange, "supplier" | "quote" | "options">>,
   productName: string,
   market: MarketResult | null,
   statusLine?: string,
+  minMarginPct?: number,
 ): string {
   const lines = [
     `<b>${escapeHtml(productName)}</b> (${escapeHtml(p.sku)})`,
     `Cost: ${money(p.oldCost)} → ${money(p.newCost)} (${pctChange(p.oldCost, p.newCost) > 0 ? "+" : ""}${pctChange(p.oldCost, p.newCost)}%)`,
     `Price: ${money(p.oldPrice)} → <b>${money(p.proposedPrice)}</b>`,
   ];
-  if (p.offerLabel) lines.push(`Offer: ${escapeHtml(p.offerLabel)}`);
+  if (p.options) {
+    lines.push(minMarginPct != null ? `Your choice (minimum margin ${minMarginPct}%):` : "Your choice:");
+    for (const d of DECISIONS) {
+      const o = p.options[d];
+      lines.push(
+        `  • ${DECISION_LABEL[d]}: ${money(o.price)}, margin ${o.marginPct.toFixed(1)}%${o.belowMin ? " ⚠️ below minimum" : ""}${o.label ? ` · ${escapeHtml(o.label)}` : ""}`,
+      );
+    }
+  } else if (p.offerLabel) lines.push(`Offer: ${escapeHtml(p.offerLabel)}`);
   if (market) {
     if (market.offers.length) {
       lines.push(`Market (${market.source === "live" ? "live" : "stored prices"}):`);
@@ -63,14 +73,24 @@ export function cardText(
   return lines.join("\n");
 }
 
-export const approvalButtons = (key: string) => ({
-  inline_keyboard: [
-    [
-      { text: "✅ Approve", callback_data: `ap:${key}` },
-      { text: "❌ Reject", callback_data: `rj:${key}` },
+/** Callback data: pa = pass on, sp = split, ab = absorb, rj = reject (ap = old "approve", same as pass). */
+export const BUTTON_CODES = { pa: "pass", ap: "pass", sp: "split", ab: "absorb", rj: "reject" } as const;
+
+export const approvalButtons = (key: string, options?: PriceOptions | null) => {
+  const price = (d: Decision) => (options ? ` ${options[d].price.toFixed(2)}` : "");
+  return {
+    inline_keyboard: [
+      [
+        { text: `⬆️ Pass on${price("pass")}`, callback_data: `pa:${key}` },
+        { text: `↔️ Split${price("split")}`, callback_data: `sp:${key}` },
+      ],
+      [
+        { text: `🛡 Absorb${price("absorb")}`, callback_data: `ab:${key}` },
+        { text: "❌ Reject", callback_data: `rj:${key}` },
+      ],
     ],
-  ],
-});
+  };
+};
 
 export async function editCard(messageId: number, text: string) {
   if (!telegramReady()) return;

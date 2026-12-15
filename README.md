@@ -8,7 +8,13 @@ owner panel; only then the shop price changes.
 
 Rules the code enforces:
 
-- No real price changes without owner approval. Approval is one SQL statement, so a double tap cannot apply a change twice.
+- No real price changes without the owner's decision. On each card the owner picks:
+  - **Pass on**: charge the full new price.
+  - **Split**: meet halfway between the old and the new price.
+  - **Absorb**: keep the old price and take the cost change in the margin.
+  - **Reject**: nothing changes, not even the stored cost.
+
+  The card shows the margin each choice leaves and warns below the product's minimum. The decision is applied in one SQL statement, so a double tap cannot apply it twice.
 - Pending proposals expire after `PENDING_EXPIRY_HOURS` (48 by default). A newer cost for the same SKU replaces the older proposal.
 - Public routes never return cost or margin.
 - The AI only reads. All arithmetic is in `lib/pricing.ts` and `lib/psychology.ts`.
@@ -28,7 +34,7 @@ The storefront is the original Gulf Volt site, kept as plain HTML in `public/`:
 | `public/products.js` | product names, photos and specs; prices there are only the offline fallback |
 | `public/img/` | product photos (public web sources; check each licence before commercial use) |
 
-`/owner` is the CostSync owner panel: pending proposals with Approve and Reject, Check email now,
+`/owner` is the CostSync owner panel: pending proposals with Pass on, Split, Absorb and Reject, Check email now,
 the sample supplier email, add a product, reset demo data and the audit log.
 In the shop's Owner view, a product's **Supplier email domain** makes emails from that domain count as supplier emails.
 

@@ -1,7 +1,7 @@
 /**
  * Competitor prices: Serper Google Shopping first, stored competitor_prices as fallback.
- * Filtering matches the n8n "Shopping To Offers" node: title must contain at least 70%
- * of the product's words, used items / cases / bundles are dropped, lowest few kept.
+ * Filtering: the title must contain at least 70% of the product's words, used items /
+ * cases / bundles are dropped, and the lowest few sellers are kept.
  */
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "./db";

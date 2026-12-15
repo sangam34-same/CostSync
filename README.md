@@ -1,8 +1,8 @@
 # CostSync + Gulf Volt shop
 
 One Next.js app for Vercel with a Neon Postgres database: the Gulf Volt storefront, the owner
-panel and the CostSync agent live in this one project and deploy to one URL. It replaces the n8n workflow:
-supplier price changes come in by Gmail, Telegram (text, photo, PDF), WhatsApp (text) or a
+panel and the CostSync agent live in this one project and deploy to one URL. Everything is code in
+this repository: no workflow tool or tunnel is needed. Supplier price changes come in by Gmail, Telegram (text, photo, PDF), WhatsApp (text) or a
 pasted email; AI reads them; code calculates prices; the owner approves on Telegram or in the
 owner panel; only then the shop price changes.
 
@@ -38,11 +38,11 @@ The storefront is the original Gulf Volt site, kept as plain HTML in `public/`:
 the sample supplier email, add a product, reset demo data and the audit log.
 In the shop's Owner view, a product's **Supplier email domain** makes emails from that domain count as supplier emails.
 
-## Before the demo: port the price formula
+## Pricing rule
 
-`lib/pricing.ts` → `priceFromCost()` uses a placeholder formula (margin on the net price, then VAT).
-Paste the formula from the n8n Code node there, then update the expected numbers in
-`tests/pricing.test.ts` and run `npm test`.
+`lib/pricing.ts` → `priceFromCost()`: net price = cost ÷ (1 − minimum margin), shelf price = net price × (1 + VAT),
+then `lib/psychology.ts` rounds up to the price ending (`PRICE_ENDING`, default `.99`).
+To change the rule, edit `priceFromCost()` and the expected numbers in `tests/pricing.test.ts`, then run `npm test`.
 
 ## Local setup
 
@@ -101,7 +101,7 @@ tests/          unit tests for the pure functions
 - Model names live in `TEXT_MODEL`, `VISION_MODEL`, `BACKUP_MODEL`. Check Groq's model list before the demo.
 - The shop's product names are generic (for example "Nova X Smartphone"), so live Google Shopping search
   will rarely match them. Enter competitor prices in the product form; they are used when live search finds nothing.
-- Seed costs are demo values (75% of the net price). Replace them with the real costs from the n8n products table.
+- Seed costs are demo values (75% of the net price). Set real costs in the shop's product form or in `lib/seed-data.ts`.
 - The currency symbol in `public/config.js` and `CURRENCY` in the settings must match (default: € and EUR).
 - The rate limit is in memory per server instance, so it slows abuse but is not a global limit.
 - A Gmail message is marked handled before it is processed, so a crash mid-way skips it rather than

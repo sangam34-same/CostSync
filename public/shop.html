@@ -234,7 +234,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script src="products.js"></script>
 <script>
 (function(){
-var CFG=window.COSTSYNC||{}, CUR=CFG.currency||'€', BASE=(CFG.apiBase||'').replace(/\/$/,'');
+var CFG=window.COSTSYNC||{}, CUR=CFG.currency||'€', BASE=(CFG.apiBase||'/api/store').replace(/\/$/,'');
 var P=(window.PRODUCTS||[]).map(function(p,i){return {sku:p.sku,name:p.name,img:p.img,cat:p.cat,spec:p.spec,price:p.price,previous:p.price,changedAt:'',stock:p.stock,order:i};});
 var CATS=['All'];P.forEach(function(p){if(CATS.indexOf(p.cat)<0)CATS.push(p.cat);});
 var PH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eef1f5"/><text x="200" y="160" font-family="Arial" font-size="22" fill="#8a96a8" text-anchor="middle">Photo coming soon</text></svg>');
@@ -251,9 +251,8 @@ $('secs').textContent=CFG.refreshSeconds||20;
 /* ---------- live data from CostSync ---------- */
 function getJson(url,opts){return fetch(url,opts).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
 function loadProducts(first){
-  var url=BASE+(CFG.productsPath||'/costsync-store-products');
-  var h={'ngrok-skip-browser-warning':'1'};
-  return getJson(url,{headers:h,cache:'no-store'}).catch(function(){return getJson(url,{cache:'no-store'});}).then(function(d){
+  var url=BASE+(CFG.productsPath||'/products');
+  return getJson(url,{cache:'no-store'}).then(function(d){
     var rows=(d&&d.products)||[];var changed=[];var added=false;
     rows.forEach(function(r){var p=byId(r.sku);
       if(!p){p={sku:r.sku,name:r.name||r.sku,img:r.imageUrl||PH,cat:r.category||'New arrivals',spec:r.description||'',price:Number(r.price),previous:Number(r.price),changedAt:'',stock:0,order:P.length,offer:''};P.push(p);added=true;}
@@ -334,7 +333,7 @@ function placeOrder(){
   var body={customer:{name:$('fn').value,email:$('fe').value,phone:$('fp').value,address:$('fa').value},
     lines:Object.keys(state.cart).map(function(k){var p=byId(k);return {sku:k,name:p.name,qty:state.cart[k],listPrice:p.price};}),
     payment:$('fpay').value==='bank'?'bank':'cod',coupon:$('fc').value.trim(),note:''};
-  fetch(BASE+(CFG.orderPath||'/costsync-store-order'),{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'1'},body:JSON.stringify(body)})
+  fetch(BASE+(CFG.orderPath||'/order'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json().catch(function(){return {ok:false,error:'The shop could not read the answer. Try again.'};});})
    .then(function(res){
      if(!res||!res.ok){$('ferr').textContent=(res&&res.error)||'The order was not accepted.';btn.disabled=false;btn.textContent='Place order';return;}
@@ -361,8 +360,8 @@ function drawOwner(){
 }
 var DL={approved:'Approved',pass:'Passed on',split:'Split',absorb:'Absorbed',reject:'Rejected'};
 function loadHistory(){
-  var url=BASE+(CFG.historyPath||'/costsync-store-history');
-  return getJson(url,{headers:{'ngrok-skip-browser-warning':'1'},cache:'no-store'}).catch(function(){return getJson(url,{cache:'no-store'});}).then(function(d){
+  var url=BASE+(CFG.historyPath||'/history');
+  return getJson(url,{cache:'no-store'}).then(function(d){
     var rows=(d&&d.decisions)||[];var b=$('hisBody');
     if(!rows.length){b.innerHTML='<tr><td colspan="7" class="note">No decisions saved yet.</td></tr>';return;}
     b.innerHTML=rows.slice(0,40).map(function(r){var w=r.at?new Date(r.at):null;
@@ -376,7 +375,7 @@ $('pf').addEventListener('submit',function(e){e.preventDefault();var body={owner
   if($('f_offerLabel').value.trim()==='' && $('f_offerLabel').dataset.touched)body.offerLabel='';
   try{sessionStorage.setItem('gv2-key',body.ownerKey);}catch(x){}
   var btn=$('pfBtn'),msg=$('pfMsg');btn.disabled=true;msg.textContent='Saving...';
-  fetch(BASE+(CFG.productSavePath||'/costsync-store-product-save'),{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'1'},body:JSON.stringify(body)})
+  fetch(BASE+(CFG.productSavePath||'/product-save'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json().catch(function(){return {ok:false,error:'Unexpected answer from the server.'};});})
    .then(function(d){btn.disabled=false;if(d&&d.ok){msg.textContent=(d.updated?'Updated ':'Added ')+d.sku+'. It is live in the shop and CostSync now watches it.';$('pf').reset();try{$('f_ownerKey').value=sessionStorage.getItem('gv2-key')||'';}catch(x){}loadProducts(false);}else msg.textContent=(d&&d.error)||'Could not save.';})
    .catch(function(){btn.disabled=false;msg.textContent='Cannot reach the shop server.';});});

@@ -3,7 +3,7 @@ import type { NewProduct } from "./schema";
 /**
  * Gulf Volt demo catalogue: the 36 products of the storefront (public/products.js), photos in public/img.
  * Prices are shelf prices incl. 5% VAT. Costs are demo values (75% of the net price, so every product
- * starts above its 20% minimum margin); replace them with the real costs from the n8n products table.
+ * starts above its 20% minimum margin). Change them in the owner form, or here before seeding.
  */
 export const SEED_PRODUCTS: NewProduct[] = [
   {"sku":"ELX-1001","name":"Nova X Smartphone","category":"Phones & wearables","cost":435.71,"price":609.99,"stock":32,"minMarginPct":20,"imageUrl":"/img/01-smartphone.jpg","description":"6.7 in display, 256 GB"},

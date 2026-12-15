@@ -1,13 +1,11 @@
 /**
  * Cost-to-price math. Pure functions, no I/O, so they are easy to test.
  *
- * TODO(port): replace the body of `priceFromCost` with the exact formula from the
- * n8n Code node so results match what was already tested there. The function
- * signature can stay the same; tests in tests/pricing.test.ts pin the behaviour.
- *
- * Placeholder rule used until then:
- *   net price   = cost / (1 - minMarginPct/100)      (margin measured on net selling price)
- *   shelf price = net price * (1 + vatPct/100)       (when prices are shown with VAT)
+ * The shop's pricing rule:
+ *   net price   = cost / (1 - minMarginPct/100)      (margin measured on the net selling price)
+ *   shelf price = net price * (1 + vatPct/100)       (shelf prices include VAT)
+ * Then lib/psychology.ts rounds up to the price ending. To change how prices are set, change
+ * `priceFromCost` and the expected numbers in tests/pricing.test.ts together.
  */
 
 export type PriceInput = {

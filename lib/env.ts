@@ -31,6 +31,8 @@ export const settings = {
   freeDeliveryOver: () => numEnv("FREE_DELIVERY_OVER", 75),
   deliveryFee: () => numEnv("DELIVERY_FEE", 10),
   coupons: () => env("COUPONS"),
+  /** Shown on /impact: minutes a person would spend updating one price by hand. */
+  manualMinutesPerChange: () => numEnv("MANUAL_MINUTES_PER_CHANGE", 10),
   vatPct: () => numEnv("VAT_PCT", 5),
   priceEnding: () => env("PRICE_ENDING") ?? ".99",
   pendingExpiryHours: () => numEnv("PENDING_EXPIRY_HOURS", 48),

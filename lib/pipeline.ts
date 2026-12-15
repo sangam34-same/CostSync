@@ -136,6 +136,7 @@ export async function processSupplierInput(input: SupplierInput, source: string)
     );
   }
   if (result.unmatched.length) {
+    await audit("lines_unmatched", "agent", { source, count: result.unmatched.length });
     await sendOwner(
       `❓ ${result.unmatched.length} supplier line(s) did not match a product and were skipped:\n` +
         result.unmatched.map((u) => `  • ${escapeHtml(u)}`).join("\n"),

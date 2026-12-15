@@ -124,6 +124,7 @@ export default function OwnerPanel() {
         <h1>Owner panel</h1>
         <div className="row">
           <a href="/">Shop</a>
+          <a href="/impact">Impact</a>
           <button onClick={() => { sessionStorage.removeItem(KEY_STORE); setKey(""); setAuthed(false); }}>Lock</button>
         </div>
       </header>

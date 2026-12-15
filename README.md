@@ -34,6 +34,10 @@ The storefront is the original Gulf Volt site, kept as plain HTML in `public/`:
 | `public/products.js` | product names, photos and specs; prices there are only the offline fallback |
 | `public/img/` | product photos (public web sources; check each licence before commercial use) |
 
+`/impact` is the page for mentors and judges: the problem, how the agent works, and live numbers
+from the database (margin protected, cost changes caught, owner decision time, trust checks, latest
+decisions). It refreshes every 20 seconds and explains how each number is worked out.
+
 `/owner` is the CostSync owner panel: pending proposals with Pass on, Split, Absorb and Reject, Check email now,
 the sample supplier email, add a product, reset demo data and the audit log.
 In the shop's Owner view, a product's **Supplier email domain** makes emails from that domain count as supplier emails.

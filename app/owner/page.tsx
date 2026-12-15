@@ -1,0 +1,256 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Pending = {
+  id: string;
+  sku: string;
+  name: string | null;
+  oldCost: number;
+  newCost: number;
+  oldPrice: number;
+  proposedPrice: number;
+  offerLabel: string | null;
+  source: string;
+  status: string;
+  createdAt: string;
+  market: { source: string; lowest: number | null; note?: string } | null;
+};
+type Audit = { id: number; ts: string; event: string; sku: string | null; actor: string; details: unknown };
+
+const KEY_STORE = "costsync-owner-key";
+
+export default function OwnerPanel() {
+  const [key, setKey] = useState("");
+  const [authed, setAuthed] = useState(false);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [recent, setRecent] = useState<Pending[]>([]);
+  const [audit, setAudit] = useState<Audit[]>([]);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const call = useCallback(
+    async (path: string, init: RequestInit = {}) => {
+      const res = await fetch(path, {
+        ...init,
+        headers: { "content-type": "application/json", "x-owner-key": key, ...(init.headers ?? {}) },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) setAuthed(false);
+      return { ok: res.ok, status: res.status, data };
+    },
+    [key],
+  );
+
+  const refresh = useCallback(async () => {
+    if (!key) return;
+    const r = await call("/api/owner/pending");
+    if (r.ok) {
+      setAuthed(true);
+      setPending(r.data.pending);
+      setRecent(r.data.recent);
+      setAudit(r.data.audit);
+    }
+  }, [call, key]);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(KEY_STORE);
+    if (!saved) return;
+    setKey(saved);
+    fetch("/api/owner/pending", { headers: { "x-owner-key": saved }, cache: "no-store" }).then((r) => {
+      if (r.ok) setAuthed(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!authed) return;
+    refresh();
+    const t = setInterval(refresh, 10_000);
+    return () => clearInterval(t);
+  }, [refresh, authed]);
+
+  async function act(label: string, fn: () => Promise<{ ok: boolean; data: Record<string, unknown> }>, okText: (d: Record<string, unknown>) => string) {
+    setBusy(label);
+    setMsg(null);
+    try {
+      const r = await fn();
+      setMsg(r.ok ? { ok: true, text: okText(r.data) } : { ok: false, text: String(r.data.error ?? r.data.reason ?? "Failed") });
+    } catch (e) {
+      setMsg({ ok: false, text: String(e) });
+    }
+    setBusy(null);
+    refresh();
+  }
+
+  if (!authed) {
+    return (
+      <div className="wrap" style={{ maxWidth: 420 }}>
+        <h1>Owner panel</h1>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            sessionStorage.setItem(KEY_STORE, key);
+            const r = await call("/api/owner/pending");
+            if (r.ok) setAuthed(true);
+            else setMsg({ ok: false, text: "Wrong owner key" });
+          }}
+        >
+          <label>Owner key</label>
+          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" />
+          <div style={{ marginTop: 12 }}>
+            <button className="primary">Open</button>
+          </div>
+        </form>
+        {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrap">
+      <header className="top">
+        <h1>Owner panel</h1>
+        <div className="row">
+          <a href="/">Shop</a>
+          <button onClick={() => { sessionStorage.removeItem(KEY_STORE); setKey(""); setAuthed(false); }}>Lock</button>
+        </div>
+      </header>
+
+      <div className="row">
+        <button
+          className="primary"
+          disabled={!!busy}
+          onClick={() => act("gmail", () => call("/api/cron/gmail", { method: "POST" }), (d) => `Checked email: ${d.emails ?? 0} new, ${d.proposals ?? 0} proposal(s), ${d.expired ?? 0} expired.`)}
+        >
+          {busy === "gmail" ? "Checking…" : "Check email now"}
+        </button>
+        <button
+          disabled={!!busy}
+          onClick={() => act("sample", () => call("/api/ingest/email", { method: "POST", body: JSON.stringify({ sample: true }) }), (d) => `Sample email: ${(d.proposals as unknown[])?.length ?? 0} proposal(s), ${(d.unmatched as unknown[])?.length ?? 0} unmatched.`)}
+        >
+          {busy === "sample" ? "Reading…" : "Run sample supplier email"}
+        </button>
+        <button
+          className="bad"
+          disabled={!!busy}
+          onClick={() => {
+            if (confirm("Reset demo data? Products, proposals, history and orders are replaced with the sample set.")) {
+              act("reset", () => call("/api/owner/reset", { method: "POST" }), (d) => `Demo reset: ${d.products} products loaded.`);
+            }
+          }}
+        >
+          Reset demo data
+        </button>
+      </div>
+      {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
+
+      <section>
+        <h2>Waiting for approval ({pending.length})</h2>
+        {pending.length === 0 ? (
+          <div className="muted">Nothing waiting.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Product</th><th>Cost</th><th>Price</th><th>Market</th><th>Source</th><th /></tr>
+            </thead>
+            <tbody>
+              {pending.map((p) => (
+                <tr key={p.id}>
+                  <td><b>{p.name ?? p.sku}</b><div className="muted">{p.sku}</div></td>
+                  <td>{p.oldCost.toFixed(2)} → {p.newCost.toFixed(2)}</td>
+                  <td>{p.oldPrice.toFixed(2)} → <b>{p.proposedPrice.toFixed(2)}</b>{p.offerLabel && <div><span className="badge">{p.offerLabel}</span></div>}</td>
+                  <td className="muted">{p.market?.lowest != null ? `lowest ${p.market.lowest.toFixed(2)} (${p.market.source})` : p.market?.note ?? "—"}</td>
+                  <td className="muted">{p.source}</td>
+                  <td>
+                    <div className="row">
+                      <button className="good" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "approve" }) }), () => "Approved.")}>Approve</button>
+                      <button className="bad" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "reject" }) }), () => "Rejected.")}>Reject</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <div className="cols">
+        <section className="card">
+          <h2>Add or update a product</h2>
+          <ProductForm onSave={(body) => act("save", () => call("/api/store/product-save", { method: "POST", body: JSON.stringify(body) }), () => "Product saved. It shows in the shop within 20 seconds.")} />
+        </section>
+        <section className="card">
+          <h2>Paste a supplier email</h2>
+          <PasteForm onSend={(text) => act("paste", () => call("/api/ingest/email", { method: "POST", body: JSON.stringify({ text }) }), (d) => `${(d.proposals as unknown[])?.length ?? 0} proposal(s) sent to Telegram.`)} busy={!!busy} />
+        </section>
+      </div>
+
+      <section>
+        <h2>Recent proposals</h2>
+        <table>
+          <thead><tr><th>When</th><th>SKU</th><th>Price</th><th>Status</th></tr></thead>
+          <tbody>
+            {recent.map((r) => (
+              <tr key={r.id}><td className="muted">{new Date(r.createdAt).toLocaleString()}</td><td>{r.sku}</td><td>{r.oldPrice.toFixed(2)} → {r.proposedPrice.toFixed(2)}</td><td>{r.status}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Audit log</h2>
+        <table>
+          <thead><tr><th>When</th><th>Event</th><th>SKU</th><th>By</th><th>Details</th></tr></thead>
+          <tbody>
+            {audit.map((a) => (
+              <tr key={a.id}>
+                <td className="muted">{new Date(a.ts).toLocaleString()}</td>
+                <td>{a.event}</td>
+                <td>{a.sku ?? ""}</td>
+                <td>{a.actor}</td>
+                <td className="muted" style={{ fontSize: 12, wordBreak: "break-word" }}>{a.details ? JSON.stringify(a.details) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+function ProductForm({ onSave }: { onSave: (body: Record<string, unknown>) => void }) {
+  const [f, setF] = useState({ sku: "", name: "", category: "General", cost: "", price: "", stock: "10", minMarginPct: "20", imageUrl: "", description: "" });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
+      <div className="cols">
+        <div><label>SKU</label><input value={f.sku} onChange={set("sku")} required /></div>
+        <div><label>Category</label><input value={f.category} onChange={set("category")} /></div>
+      </div>
+      <label>Name (use the real product name so market search finds it)</label>
+      <input value={f.name} onChange={set("name")} required />
+      <div className="cols">
+        <div><label>Cost (excl. VAT)</label><input type="number" step="0.01" value={f.cost} onChange={set("cost")} required /></div>
+        <div><label>Shelf price (incl. VAT)</label><input type="number" step="0.01" value={f.price} onChange={set("price")} required /></div>
+        <div><label>Stock</label><input type="number" value={f.stock} onChange={set("stock")} /></div>
+        <div><label>Minimum margin %</label><input type="number" step="0.1" value={f.minMarginPct} onChange={set("minMarginPct")} /></div>
+      </div>
+      <label>Image URL (optional)</label>
+      <input value={f.imageUrl} onChange={set("imageUrl")} />
+      <label>Description (optional)</label>
+      <input value={f.description} onChange={set("description")} />
+      <div style={{ marginTop: 12 }}><button className="primary">Save product</button></div>
+    </form>
+  );
+}
+
+function PasteForm({ onSend, busy }: { onSend: (text: string) => void; busy: boolean }) {
+  const [text, setText] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onSend(text); }}>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the supplier's message here. Leave empty to use the sample email." />
+      <div style={{ marginTop: 12 }}><button className="primary" disabled={busy}>Read and propose prices</button></div>
+    </form>
+  );
+}

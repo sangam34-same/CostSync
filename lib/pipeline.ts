@@ -1,0 +1,123 @@
+/**
+ * processSupplierInput(): every channel (Gmail, Telegram photo/PDF/text, WhatsApp,
+ * pasted demo email) ends here, so behaviour is identical whatever the source.
+ *
+ * read/extract -> match -> calculate -> market -> psychology -> save pending -> ask owner
+ */
+import { eq } from "drizzle-orm";
+import { db, schema } from "./db";
+import { settings } from "./env";
+import { audit } from "./audit";
+import { extractFromInput, type SupplierInput } from "./extract";
+import { matchLines } from "./match";
+import { newCostFrom, priceFromCost } from "./pricing";
+import { applyEnding, offerLabel } from "./psychology";
+import { checkMarket, type MarketResult } from "./market";
+import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
+import { approvalButtons, cardText, editCard, escapeHtml, sendOwner } from "./telegram";
+
+export type PipelineResult = {
+  proposals: { pendingId: string; sku: string; oldPrice: number; proposedPrice: number }[];
+  unchanged: string[];
+  unmatched: string[];
+  error?: string;
+};
+
+export async function processSupplierInput(input: SupplierInput, source: string): Promise<PipelineResult> {
+  const result: PipelineResult = { proposals: [], unchanged: [], unmatched: [] };
+
+  let extraction;
+  try {
+    extraction = await extractFromInput(input);
+  } catch (e) {
+    result.error = String(e instanceof Error ? e.message : e);
+    await audit("extract_failed", "agent", { source, error: result.error });
+    await sendOwner(`⚠️ Could not read the supplier ${escapeHtml(source)} message. Nothing was changed.\n<i>${escapeHtml(result.error.slice(0, 300))}</i>`);
+    return result;
+  }
+  await audit("extracted", "agent", { source, supplier: extraction.supplier, items: extraction.items.length });
+
+  if (extraction.items.length === 0) {
+    await sendOwner(`ℹ️ Read a ${escapeHtml(source)} message but found no price changes.`);
+    return result;
+  }
+
+  const products = await db().select().from(schema.products);
+  const { matched, unmatched } = matchLines(extraction.items, products);
+  result.unmatched = unmatched.map((u) => (u.code ? `${u.code} ${u.name}` : u.name));
+
+  const vatPct = settings.vatPct();
+  const ending = settings.priceEnding();
+
+  for (const { line, product } of matched) {
+    const newCost = newCostFrom(
+      product.cost,
+      { newCost: line.new_cost ?? null, pctChange: line.pct_change ?? null },
+      { vatIncluded: extraction.vat_included ?? null, vatPct },
+    );
+    if (newCost === null || Math.abs(newCost - product.cost) < 0.005) {
+      result.unchanged.push(product.sku);
+      continue;
+    }
+
+    const base = priceFromCost({ cost: newCost, minMarginPct: product.minMarginPct, vatPct });
+    let market: MarketResult;
+    try {
+      market = await checkMarket(product);
+    } catch (e) {
+      market = { source: "none", offers: [], lowest: null, note: `Market check failed: ${String(e).slice(0, 120)}` };
+    }
+    const proposed = applyEnding(base, ending);
+    const label = offerLabel({ oldPrice: product.price, newPrice: proposed, lowestMarket: market.lowest });
+
+    const pending = await createPending({
+      sku: product.sku,
+      oldCost: product.cost,
+      newCost,
+      oldPrice: product.price,
+      proposedPrice: proposed,
+      offerLabel: label,
+      market,
+      source,
+    });
+
+    try {
+      const msg = await sendOwner(cardText(pending, product.name, market), {
+        reply_markup: approvalButtons(pending.id),
+      });
+      if (msg) await setTelegramMessage(pending.id, msg.message_id);
+    } catch (e) {
+      console.error("sending approval card failed", e);
+      await audit("card_send_failed", "agent", { pending_id: pending.id, error: String(e) }, product.sku);
+    }
+    result.proposals.push({ pendingId: pending.id, sku: product.sku, oldPrice: product.price, proposedPrice: proposed });
+  }
+
+  if (result.unmatched.length) {
+    await sendOwner(
+      `❓ ${result.unmatched.length} supplier line(s) did not match a product and were skipped:\n` +
+        result.unmatched.map((u) => `  • ${escapeHtml(u)}`).join("\n"),
+    );
+  }
+  return result;
+}
+
+/** Shared by the Telegram buttons and the owner panel. Edits the card either way. */
+export async function decide(key: string, action: "approve" | "reject", actor: string): Promise<DecisionResult> {
+  const res = action === "approve" ? await approve(key, actor) : await reject(key, actor);
+  if (res.ok) {
+    const row = res.row;
+    let name = row.productName;
+    if (!name) {
+      const [p] = await db().select({ name: schema.products.name }).from(schema.products).where(eqSku(row.sku));
+      name = p?.name ?? row.sku;
+    }
+    if (row.telegramMessageId) {
+      const status = action === "approve" ? `✅ <b>Approved</b> by ${escapeHtml(actor)}. Shop price updated.` : `❌ <b>Rejected</b> by ${escapeHtml(actor)}. Price unchanged.`;
+      await editCard(row.telegramMessageId, cardText(row, name, (row.market as MarketResult) ?? null, status));
+    }
+  }
+  return res;
+}
+
+const eqSku = (sku: string) => eq(schema.products.sku, sku);

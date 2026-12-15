@@ -1,6 +1,7 @@
-# CostSync
+# CostSync + Gulf Volt shop
 
-One Next.js app for Vercel with a Neon Postgres database. It replaces the n8n workflow:
+One Next.js app for Vercel with a Neon Postgres database: the Gulf Volt storefront, the owner
+panel and the CostSync agent live in this one project and deploy to one URL. It replaces the n8n workflow:
 supplier price changes come in by Gmail, Telegram (text, photo, PDF), WhatsApp (text) or a
 pasted email; AI reads them; code calculates prices; the owner approves on Telegram or in the
 owner panel; only then the shop price changes.
@@ -12,6 +13,24 @@ Rules the code enforces:
 - Public routes never return cost or margin.
 - The AI only reads. All arithmetic is in `lib/pricing.ts` and `lib/psychology.ts`.
 - The agent sends no negotiation emails, and Gmail access is read-only.
+- Every price the AI reads must appear in the line it quotes, and that line must be in the supplier's message; otherwise the line is dropped and the owner is told.
+- Supplier prices in another currency are converted with `FX_RATES` (for example `AED:0.25`). With no rate the line is skipped, never guessed.
+- Orders are priced from the database, never from the browser, and stock is taken in the same statement that saves the order.
+
+## The shop
+
+The storefront is the original Gulf Volt site, kept as plain HTML in `public/`:
+
+| File | What it is |
+|---|---|
+| `public/shop.html` | the shop and its Owner view, served at `/` |
+| `public/config.js` | points the shop at this app's API (`/api/store/...`) and sets the currency symbol |
+| `public/products.js` | product names, photos and specs; prices there are only the offline fallback |
+| `public/img/` | product photos (public web sources; check each licence before commercial use) |
+
+`/owner` is the CostSync owner panel: pending proposals with Approve and Reject, Check email now,
+the sample supplier email, add a product, reset demo data and the audit log.
+In the shop's Owner view, a product's **Supplier email domain** makes emails from that domain count as supplier emails.
 
 ## Before the demo: port the price formula
 
@@ -25,8 +44,8 @@ Paste the formula from the n8n Code node there, then update the expected numbers
 npm install
 copy .env.example .env.local    # then fill in DATABASE_URL and the keys you have
 npm run db:push                 # create tables in Neon
-npm run seed                    # sample Gulf Volt products (clears demo data)
-npm run dev                     # http://localhost:3000 and /owner
+npm run seed                    # the 36 Gulf Volt products (clears demo data)
+npm run dev                     # shop at http://localhost:3000, owner panel at /owner
 npm test
 ```
 
@@ -53,8 +72,9 @@ npm test
 
 | Route | Who | Check |
 |---|---|---|
-| `GET /api/store/products`, `GET /api/store/history`, `POST /api/store/order` | anyone | rate limit; no cost or margin |
-| `POST /api/store/product-save`, `POST /api/owner/reset`, `GET/POST /api/owner/pending`, `POST /api/ingest/email` | owner | `x-owner-key` = `OWNER_KEY` |
+| `GET /api/store/products`, `GET /api/store/history`, `POST /api/store/order` | anyone | rate limit; no cost, margin or supplier |
+| `POST /api/store/product-save` | owner | owner key in `x-owner-key` or in the form body (`ownerKey`) |
+| `POST /api/owner/reset`, `GET/POST /api/owner/pending`, `POST /api/ingest/email` | owner | `x-owner-key` = `OWNER_KEY` |
 | `POST /api/telegram` | Telegram | `x-telegram-bot-api-secret-token`; only `OWNER_CHAT_ID` may send files or press buttons |
 | `GET/POST /api/whatsapp` | Meta | verify token; `X-Hub-Signature-256`; sender in `WHATSAPP_ALLOWED_NUMBERS` |
 | `GET /api/cron/gmail`, `GET /api/cron/friday-report` | scheduler or owner | `Authorization: Bearer CRON_SECRET` or owner key |
@@ -62,9 +82,10 @@ npm test
 ## Layout
 
 ```
-app/            shop (page.tsx), owner panel (owner/page.tsx), API routes (api/*)
+public/         Gulf Volt storefront (shop.html served at /), photos, config
+app/            owner panel (owner/page.tsx), API routes (api/*)
 lib/pipeline.ts processSupplierInput(): extract → match → price → market → psychology → pending → Telegram card
-lib/            ai, extract, match, pricing, psychology, market, gmail, telegram, pending, audit, db, schema
+lib/            ai, extract, verify, match, pricing, psychology, market, checkout, gmail, telegram, pending, audit, db, schema
 scripts/seed.ts sample catalogue
 tests/          unit tests for the pure functions
 ```
@@ -72,7 +93,10 @@ tests/          unit tests for the pure functions
 ## Notes
 
 - Model names live in `TEXT_MODEL`, `VISION_MODEL`, `BACKUP_MODEL`. Check Groq's model list before the demo.
-- Use real product names: made-up names will not match live Google Shopping listings.
+- The shop's product names are generic (for example "Nova X Smartphone"), so live Google Shopping search
+  will rarely match them. Enter competitor prices in the product form; they are used when live search finds nothing.
+- Seed costs are demo values (75% of the net price). Replace them with the real costs from the n8n products table.
+- The currency symbol in `public/config.js` and `CURRENCY` in the settings must match (default: € and EUR).
 - The rate limit is in memory per server instance, so it slows abuse but is not a global limit.
 - A Gmail message is marked handled before it is processed, so a crash mid-way skips it rather than
   risking a double proposal. Paste it in `/owner` to re-run it.

@@ -84,7 +84,7 @@ export async function approve(key: string, actor: string): Promise<DecisionResul
         FROM claimed
     )
     SELECT c.id, c.sku, c.old_cost, c.new_cost, c.old_price, c.proposed_price, c.offer_label, c.market,
-           c.source, c.status, c.telegram_message_id, c.created_at, c.decided_at, u.name AS product_name
+           c.source, c.supplier, c.quote, c.status, c.telegram_message_id, c.created_at, c.decided_at, u.name AS product_name
       FROM claimed c LEFT JOIN upd u ON u.sku = c.sku
   `);
   const r = result.rows[0] as Record<string, unknown> | undefined;
@@ -101,6 +101,8 @@ export async function approve(key: string, actor: string): Promise<DecisionResul
       offerLabel: (r.offer_label as string | null) ?? null,
       market: r.market ?? null,
       source: String(r.source),
+      supplier: (r.supplier as string | null) ?? null,
+      quote: (r.quote as string | null) ?? null,
       status: "approved",
       telegramMessageId: r.telegram_message_id == null ? null : Number(r.telegram_message_id),
       createdAt: new Date(r.created_at as string),

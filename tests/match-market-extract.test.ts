@@ -3,7 +3,7 @@ import { matchLine, matchLines, normalise } from "@/lib/match";
 import { filterOffers, parsePrice, titleMatches } from "@/lib/market";
 import { validateExtraction } from "@/lib/extract";
 import { repairJson } from "@/lib/ai";
-import { senderAddress } from "@/lib/gmail";
+import { isAllowedSender, senderAddress } from "@/lib/gmail";
 import { SEED_PRODUCTS } from "@/lib/seed-data";
 
 const products = SEED_PRODUCTS.map((p) => ({ sku: p.sku, name: p.name }));
@@ -13,18 +13,19 @@ describe("match", () => {
     expect(normalise("  Samsung 25W   USB-C Charger! ")).toBe("samsung 25w usb c charger");
   });
   it("matches by code first, ignoring case and dashes", () => {
-    expect(matchLine({ code: "gv anK pc10", name: "whatever" }, products)?.sku).toBe("GV-ANK-PC10");
+    expect(matchLine({ code: "elx 1017", name: "whatever" }, products)?.sku).toBe("ELX-1017");
   });
   it("matches by normalised name", () => {
-    expect(matchLine({ name: "samsung 25w usb-c charger" }, products)?.sku).toBe("GV-SAM-25W");
+    expect(matchLine({ name: "power bank 20000 MAH" }, products)?.sku).toBe("ELX-1017");
   });
   it("never invents a match", () => {
-    const { matched, unmatched } = matchLines([{ name: "Xiaomi Redmi Buds 5" }, { name: "JBL Flip 6" }], products);
-    expect(matched.map((m) => m.product.sku)).toEqual(["GV-JBL-FLP6"]);
-    expect(unmatched.map((u) => u.name)).toEqual(["Xiaomi Redmi Buds 5"]);
+    const { matched, unmatched } = matchLines([{ name: "Lumen Ring Light 18 in" }, { name: "Wireless Earbuds" }], products);
+    expect(matched.map((m) => m.product.sku)).toEqual(["ELX-1006"]);
+    expect(unmatched.map((u) => u.name)).toEqual(["Lumen Ring Light 18 in"]);
   });
-  it("does not match a different model by a near name", () => {
-    expect(matchLine({ name: "JBL Flip 5" }, products)).toBeNull();
+  it("does not match a different product by a near name", () => {
+    expect(matchLine({ name: "Wireless Headset" }, products)).toBeNull();
+    expect(matchLine({ name: "SSD 2 TB" }, products)).toBeNull();
   });
 });
 
@@ -82,5 +83,11 @@ describe("gmail sender", () => {
   it("extracts the address", () => {
     expect(senderAddress('"Sales Desk" <Sales@AlNoor.ae>')).toBe("sales@alnoor.ae");
     expect(senderAddress("sales@alnoor.ae")).toBe("sales@alnoor.ae");
+  });
+  it("accepts allow-listed addresses and supplier domains only", () => {
+    expect(isAllowedSender("a@x.com", ["a@x.com"], [])).toBe(true);
+    expect(isAllowedSender("sales@alnoortrading.ae", [], ["alnoortrading.ae"])).toBe(true);
+    expect(isAllowedSender("sales@evil-alnoortrading.ae", [], ["alnoortrading.ae"])).toBe(false);
+    expect(isAllowedSender("stranger@gmail.com", ["a@x.com"], ["alnoortrading.ae"])).toBe(false);
   });
 });

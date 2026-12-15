@@ -13,6 +13,7 @@ import { matchLines } from "./match";
 import { newCostFrom, priceFromCost } from "./pricing";
 import { applyEnding, offerLabel } from "./psychology";
 import { checkMarket, type MarketResult } from "./market";
+import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
 import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
 import { approvalButtons, cardText, editCard, escapeHtml, sendOwner } from "./telegram";
 
@@ -20,15 +21,17 @@ export type PipelineResult = {
   proposals: { pendingId: string; sku: string; oldPrice: number; proposedPrice: number }[];
   unchanged: string[];
   unmatched: string[];
+  /** Lines dropped by a trust check (quote or currency), with the reason. */
+  skipped: string[];
   error?: string;
 };
 
 export async function processSupplierInput(input: SupplierInput, source: string): Promise<PipelineResult> {
-  const result: PipelineResult = { proposals: [], unchanged: [], unmatched: [] };
+  const result: PipelineResult = { proposals: [], unchanged: [], unmatched: [], skipped: [] };
 
-  let extraction;
+  let extraction, sourceText: string | null;
   try {
-    extraction = await extractFromInput(input);
+    ({ extraction, sourceText } = await extractFromInput(input));
   } catch (e) {
     result.error = String(e instanceof Error ? e.message : e);
     await audit("extract_failed", "agent", { source, error: result.error });
@@ -48,11 +51,31 @@ export async function processSupplierInput(input: SupplierInput, source: string)
 
   const vatPct = settings.vatPct();
   const ending = settings.priceEnding();
+  const shopCurrency = settings.currency();
+  const rates = settings.fxRates();
 
   for (const { line, product } of matched) {
+    // Trust check: the number must be in the quoted line, and the line in the message.
+    const check = verifyQuote(line, sourceText);
+    if (!check.ok) {
+      result.skipped.push(`${product.name}: ${check.reason}`);
+      await audit("line_dropped", "agent", { source, reason: check.reason, quote: line.quote ?? null }, product.sku);
+      continue;
+    }
+    // Absolute costs in another currency are converted; with no rate the line is skipped.
+    let supplierCost = line.new_cost ?? null;
+    if (supplierCost != null) {
+      supplierCost = convertCost(supplierCost, extraction.currency ?? null, shopCurrency, rates);
+      if (supplierCost == null) {
+        const reason = `no exchange rate for ${normaliseCurrency(extraction.currency) ?? extraction.currency} (set FX_RATES)`;
+        result.skipped.push(`${product.name}: ${reason}`);
+        await audit("line_dropped", "agent", { source, reason }, product.sku);
+        continue;
+      }
+    }
     const newCost = newCostFrom(
       product.cost,
-      { newCost: line.new_cost ?? null, pctChange: line.pct_change ?? null },
+      { newCost: supplierCost, pctChange: line.pct_change ?? null },
       { vatIncluded: extraction.vat_included ?? null, vatPct },
     );
     if (newCost === null || Math.abs(newCost - product.cost) < 0.005) {
@@ -79,6 +102,8 @@ export async function processSupplierInput(input: SupplierInput, source: string)
       offerLabel: label,
       market,
       source,
+      supplier: extraction.supplier ?? null,
+      quote: line.quote ?? null,
     });
 
     try {
@@ -93,6 +118,12 @@ export async function processSupplierInput(input: SupplierInput, source: string)
     result.proposals.push({ pendingId: pending.id, sku: product.sku, oldPrice: product.price, proposedPrice: proposed });
   }
 
+  if (result.skipped.length) {
+    await sendOwner(
+      `🛑 ${result.skipped.length} line(s) failed a check and were not used:\n` +
+        result.skipped.map((u) => `  • ${escapeHtml(u)}`).join("\n"),
+    );
+  }
   if (result.unmatched.length) {
     await sendOwner(
       `❓ ${result.unmatched.length} supplier line(s) did not match a product and were skipped:\n` +

@@ -78,12 +78,28 @@ function walk(part: Part, out: Part[] = []): Part[] {
   return out;
 }
 
-/** Lists supplier emails from allow-listed senders in the last 2 days. */
-export async function listSupplierEmails(isNew: (id: string) => Promise<boolean>, max = 10): Promise<SupplierEmail[]> {
+/** True when the sender is an allow-listed address or comes from an allowed supplier domain. */
+export function isAllowedSender(address: string, allowAddresses: string[], allowDomains: string[]): boolean {
+  const a = address.toLowerCase();
+  if (allowAddresses.includes(a)) return true;
+  const domain = a.split("@")[1] ?? "";
+  return !!domain && allowDomains.includes(domain);
+}
+
+/**
+ * Lists emails from the last 2 days sent by SUPPLIER_ALLOWLIST addresses or by any
+ * supplier email domain set on a product.
+ */
+export async function listSupplierEmails(
+  isNew: (id: string) => Promise<boolean>,
+  supplierDomains: string[],
+  max = 10,
+): Promise<SupplierEmail[]> {
   const allow = settings.supplierAllowlist();
-  if (allow.length === 0) return [];
+  const domains = [...new Set(supplierDomains.map((d) => d.toLowerCase()))];
+  if (allow.length === 0 && domains.length === 0) return [];
   const token = await accessToken();
-  const q = `from:(${allow.join(" OR ")}) newer_than:2d`;
+  const q = `from:(${[...allow, ...domains].join(" OR ")}) newer_than:2d`;
   const list = await gget<{ messages?: { id: string }[] }>(token, `/messages?maxResults=${max}&q=${encodeURIComponent(q)}`);
   const emails: SupplierEmail[] = [];
 
@@ -94,7 +110,7 @@ export async function listSupplierEmails(isNew: (id: string) => Promise<boolean>
     const from = headers.find((h) => h.name.toLowerCase() === "from")?.value ?? "";
     const subject = headers.find((h) => h.name.toLowerCase() === "subject")?.value ?? "";
     // Double-check the sender: Gmail search is fuzzy, the allow-list is not.
-    if (!allow.includes(senderAddress(from))) continue;
+    if (!isAllowedSender(senderAddress(from), allow, domains)) continue;
 
     const parts = walk(msg.payload);
     const inputs: SupplierInput[] = [];

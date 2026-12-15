@@ -10,8 +10,9 @@ export function safeEqual(a: string | null | undefined, b: string | null | undef
   return timingSafeEqual(ab, bb);
 }
 
-export function isOwner(req: Request): boolean {
-  const ok = safeEqual(req.headers.get("x-owner-key"), env("OWNER_KEY"));
+/** Owner key from the x-owner-key header, or from the request body when a form sends it. */
+export function isOwner(req: Request, bodyKey?: string | null): boolean {
+  const ok = safeEqual(req.headers.get("x-owner-key") || bodyKey, env("OWNER_KEY"));
   // Slow down guessing: after 10 wrong keys in 10 minutes from one IP, refuse even the right one.
   if (!ok) rateLimited(req, 10, 600_000, "owner-fail");
   return ok && !isBlocked(req, "owner-fail", 10);

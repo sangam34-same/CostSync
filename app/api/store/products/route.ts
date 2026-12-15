@@ -1,30 +1,37 @@
-import { asc } from "drizzle-orm";
-import { db, schema } from "@/lib/db";
+import { sql } from "drizzle-orm";
+import { db } from "@/lib/db";
 import { rateLimited, tooMany } from "@/lib/auth";
 import { settings } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-/** Public catalogue. Never returns cost or margin. */
+/**
+ * Public catalogue for public/shop.html. Never returns cost, margin or supplier.
+ * previousPrice/changedAt come from the latest approved change, for the "Price updated" tag.
+ */
 export async function GET(req: Request) {
   if (rateLimited(req, 120)) return tooMany();
-  const p = schema.products;
-  const rows = await db()
-    .select({
-      sku: p.sku,
-      name: p.name,
-      category: p.category,
-      price: p.price,
-      stock: p.stock,
-      imageUrl: p.imageUrl,
-      description: p.description,
-      offerLabel: p.offerLabel,
-      updatedAt: p.updatedAt,
-    })
-    .from(p)
-    .orderBy(asc(p.category), asc(p.name));
-  return Response.json(
-    { currency: settings.currency(), products: rows },
-    { headers: { "cache-control": "no-store" } },
-  );
+  const res = await db().execute(sql`
+    SELECT p.sku, p.name, p.category, p.price, p.stock, p.image_url, p.description, p.offer_label,
+           h.old_price AS previous_price, h.changed_at
+      FROM products p
+      LEFT JOIN LATERAL (
+        SELECT old_price, changed_at FROM price_history
+         WHERE sku = p.sku ORDER BY changed_at DESC LIMIT 1
+      ) h ON true
+     ORDER BY p.sku
+  `);
+  const products = (res.rows as Record<string, unknown>[]).map((r) => ({
+    sku: r.sku,
+    name: r.name,
+    category: r.category,
+    price: Number(r.price),
+    previousPrice: r.previous_price == null ? Number(r.price) : Number(r.previous_price),
+    changedAt: r.changed_at ?? "",
+    stock: Number(r.stock),
+    imageUrl: r.image_url ?? null,
+    description: r.description ?? null,
+    offer: r.offer_label ?? "",
+  }));
+  return Response.json({ currency: settings.currency(), products }, { headers: { "cache-control": "no-store" } });
 }

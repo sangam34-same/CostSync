@@ -22,6 +22,9 @@ export const products = pgTable("products", {
   imageUrl: text("image_url"),
   description: text("description"),
   offerLabel: text("offer_label"),
+  /** Supplier email domain, e.g. alnoortrading.ae. Emails from it are read and matched. */
+  supplierDomain: text("supplier_domain"),
+  unitsPerMonth: integer("units_per_month"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -39,6 +42,9 @@ export const pendingChanges = pgTable(
     offerLabel: text("offer_label"),
     market: jsonb("market"),
     source: text("source").notNull(),
+    supplier: text("supplier"),
+    /** The exact line from the supplier message the new cost was read from. */
+    quote: text("quote"),
     status: text("status").$type<PendingStatus>().notNull().default("pending"),
     telegramMessageId: bigint("telegram_message_id", { mode: "number" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -66,14 +72,31 @@ export const competitorPrices = pgTable("competitor_prices", {
   fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** One row per order. Lines are in order_lines. */
 export const orders = pgTable("orders", {
-  id: serial("id").primaryKey(),
-  sku: text("sku").notNull(),
-  qty: integer("qty").notNull(),
+  id: text("id").primaryKey(),
   customerName: text("customer_name").notNull(),
-  contact: text("contact").notNull(),
-  unitPrice: doublePrecision("unit_price").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone").notNull(),
+  address: text("address").notNull(),
+  payment: text("payment").notNull(),
+  coupon: text("coupon"),
+  subtotal: doublePrecision("subtotal").notNull(),
+  discount: doublePrecision("discount").notNull().default(0),
+  couponDiscount: doublePrecision("coupon_discount").notNull().default(0),
+  shipping: doublePrecision("shipping").notNull().default(0),
+  total: doublePrecision("total").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const orderLines = pgTable("order_lines", {
+  id: serial("id").primaryKey(),
+  orderId: text("order_id").notNull(),
+  sku: text("sku").notNull(),
+  name: text("name").notNull(),
+  qty: integer("qty").notNull(),
+  unitPrice: doublePrecision("unit_price").notNull(),
+  discountPct: doublePrecision("discount_pct").notNull().default(0),
 });
 
 export const auditLog = pgTable("audit_log", {

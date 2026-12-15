@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       (SELECT count(*) FROM pending_changes WHERE status = 'expired'  AND decided_at > now() - interval '7 days')::int  AS expired,
       (SELECT count(*) FROM pending_changes WHERE status = 'pending')::int                                              AS waiting,
       (SELECT count(*) FROM orders WHERE created_at > now() - interval '7 days')::int                                   AS orders,
-      (SELECT coalesce(sum(qty * unit_price), 0) FROM orders WHERE created_at > now() - interval '7 days')::float       AS revenue,
+      (SELECT coalesce(sum(total), 0) FROM orders WHERE created_at > now() - interval '7 days')::float                AS revenue,
       (SELECT count(*) FROM products WHERE stock <= 5)::int                                                             AS low_stock
   `);
   const r = res.rows[0] as Record<string, number>;

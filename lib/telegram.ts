@@ -38,7 +38,8 @@ export async function sendOwner(text: string, extra: Record<string, unknown> = {
 const money = (n: number) => `${settings.currency()} ${n.toFixed(2)}`;
 
 export function cardText(
-  p: Pick<PendingChange, "sku" | "oldCost" | "newCost" | "oldPrice" | "proposedPrice" | "offerLabel" | "source">,
+  p: Pick<PendingChange, "sku" | "oldCost" | "newCost" | "oldPrice" | "proposedPrice" | "offerLabel" | "source"> &
+    Partial<Pick<PendingChange, "supplier" | "quote">>,
   productName: string,
   market: MarketResult | null,
   statusLine?: string,
@@ -56,7 +57,8 @@ export function cardText(
     }
     if (market.note) lines.push(`<i>${escapeHtml(market.note)}</i>`);
   }
-  lines.push(`Source: ${escapeHtml(p.source)}`);
+  if (p.quote) lines.push(`✅ Read from: <i>"${escapeHtml(p.quote.slice(0, 300))}"</i>`);
+  lines.push(`Source: ${escapeHtml(p.source)}${p.supplier ? ` · ${escapeHtml(p.supplier)}` : ""}`);
   if (statusLine) lines.push("", statusLine);
   return lines.join("\n");
 }

@@ -1,3 +1,5 @@
+import { isNotNull } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import { isCron, isOwner, unauthorized } from "@/lib/auth";
 import { listSupplierEmails } from "@/lib/gmail";
 import { claimMessage } from "@/lib/processed";
@@ -19,7 +21,14 @@ async function run(req: Request) {
 
   let emails;
   try {
-    emails = await listSupplierEmails((id) => claimMessage("gmail", id));
+    const domains = await db()
+      .selectDistinct({ d: schema.products.supplierDomain })
+      .from(schema.products)
+      .where(isNotNull(schema.products.supplierDomain));
+    emails = await listSupplierEmails(
+      (id) => claimMessage("gmail", id),
+      domains.map((r) => r.d!).filter(Boolean),
+    );
   } catch (e) {
     await audit("gmail_error", "system", { error: String(e) });
     return Response.json({ ok: false, expired, error: String(e instanceof Error ? e.message : e) }, { status: 502 });

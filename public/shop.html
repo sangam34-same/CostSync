@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gulf Volt Electronics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Light premium storefront: warm paper background, navy ink, muted gold details. */
+:root{
+  color-scheme:light;
+  --bg:#f7f6f2; --surface:#ffffff; --ink:#0c1a2e; --muted:#5d6877; --line:#e4e1d8;
+  --accent:#0c1a2e; --accent-ink:#ffffff; --gold:#a8814a; --good:#1a7f4b; --warn:#a15c00; --bad:#b3261e;
+  --display:'Plus Jakarta Sans',system-ui,sans-serif; --body:'DM Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1200px;margin:0 auto;padding:12px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.brand{font:700 22px var(--display);letter-spacing:-.02em;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:8px}
+.brand b{color:var(--gold);font-weight:800}
+.search{flex:1 1 260px;min-width:0}
+.search input{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.nav{display:flex;gap:8px;align-items:center}
+.btn{letter-spacing:.01em;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 14px;border-radius:10px;font-weight:700;text-decoration:none;display:inline-block}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover:not(:disabled){background:#1b3150;border-color:#1b3150}
+.count{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--gold);color:#fff;font-size:13px;text-align:center}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn)}
+.live.ok .dot{background:var(--good)} .live.bad .dot{background:var(--bad)}
+.banner{background:#fff4e5;border-bottom:1px solid #f0d9b5;color:#6b4200;padding:10px 16px;text-align:center;font-size:14px}
+
+.hero{max-width:1200px;margin:0 auto;padding:28px 16px 8px;display:grid;grid-template-columns:1.4fr 1fr;gap:24px;align-items:end}
+.hero h1{font-size:clamp(30px,4.6vw,52px);line-height:1.06;letter-spacing:-.035em;font-weight:800}
+.hero p{color:var(--muted);max-width:56ch;margin:12px 0 0}
+.perks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.perk{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.perk b{display:block;font:700 18px var(--display)}
+.perk span{color:var(--muted);font-size:13px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+
+.bar{max-width:1200px;margin:0 auto;padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;max-width:100%}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:99px;white-space:nowrap;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sort select{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}
+.grid{max-width:1200px;margin:0 auto;padding:0 16px 32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0;transition:box-shadow .2s,transform .2s}
+.card:hover{box-shadow:0 8px 24px rgba(12,26,46,.10);transform:translateY(-2px)}
+.card.flash{outline:3px solid var(--good)}
+.pic{background:linear-gradient(180deg,#fff,#f5f4ef);border-bottom:1px solid var(--line);height:230px;display:block;padding:16px;position:relative;overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.tag{position:absolute;left:10px;top:10px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 9px;border-radius:99px;background:var(--ink);color:#fff}
+.pform{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.pform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}.pform input{font:inherit;font-weight:500;color:var(--ink);padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.tag.low{background:var(--warn)}
+.info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.cat{font-size:11px;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.12em}
+.name{font-weight:700;line-height:1.3}
+.spec{font-size:13px;color:var(--muted)}
+.row{margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.price{font:700 18px var(--display);font-variant-numeric:tabular-nums}
+.was{display:block;font:500 12px var(--body);color:var(--muted);text-decoration:line-through}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0}
+
+.owner{background:linear-gradient(180deg,#fff,#faf9f5);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.owner-in{max-width:1200px;margin:0 auto;padding:36px 16px;display:grid;gap:22px}
+.owner h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.02em}
+.owner .lead{color:var(--muted);max-width:72ch;margin:6px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}
+.kpi span{color:var(--muted);font-size:13px}
+.kpi b{display:block;font:700 26px var(--display);font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);font-size:14px}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:13px;margin-bottom:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tbl th,.tbl td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+.tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);background:#faf9f5}
+.tbl td.num,.tbl th.num{text-align:right}
+.up{color:var(--bad);font-weight:700}.down{color:var(--good);font-weight:700}
+.wrapx{overflow-x:auto}
+.note{font-size:13px;color:var(--muted)}
+
+.scrim{position:fixed;inset:0;background:rgba(12,26,46,.45);z-index:30;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);z-index:31;display:none;flex-direction:column;border-left:1px solid var(--line)}
+.drawer.on{display:flex}
+.drawer h2{font-size:20px;padding:16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.items{flex:1;overflow:auto;padding:8px 16px;display:grid;gap:10px;align-content:start}
+.it{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.it img{width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;mix-blend-mode:multiply}
+.it .n{font-weight:700;font-size:14px;line-height:1.3}
+.qty{display:inline-flex;align-items:center;gap:6px;margin-top:4px}
+.qty button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.sum{padding:16px;border-top:1px solid var(--line);display:grid;gap:6px;font-variant-numeric:tabular-nums}
+.sum div{display:flex;justify-content:space-between}
+.sum .tot{font:700 20px var(--display)}
+.modal{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:16px;background:rgba(12,26,46,.45);overflow:auto}
+.modal.on{display:grid}
+.modal .box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(480px,100%);display:grid;gap:12px}
+.modal input,.modal select,.modal textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.modal label{font-size:13px;color:var(--muted);display:grid;gap:4px}
+.err{color:var(--bad);font-size:14px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:50;display:none;max-width:90%}
+.toast.on{display:block}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#shop"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="var(--gold)"/></svg>Gulf<b>Volt</b></a>
+    <div class="search"><label for="q" style="position:absolute;left:-9999px">Search products</label><input id="q" type="search" placeholder="Search products" autocomplete="off"></div>
+    <nav class="nav">
+      <span class="live" id="live"><span class="dot"></span><span id="liveTxt">Connecting</span></span>
+      <a class="btn" href="#owner" id="navOwner">Owner view</a>
+      <button class="btn primary" id="openCart" type="button">Cart<span class="count" id="cartCount">0</span></button>
+    </nav>
+  </div>
+  <div class="banner" id="offline" hidden>Cannot reach CostSync right now. You see saved prices and ordering is paused. Try again in a moment.</div>
+</header>
+
+<div id="viewShop">
+  <section class="hero" id="shop">
+    <div>
+      <h1>Premium electronics, delivered across Dubai.</h1>
+      <p>Prices here are live from CostSync. When a supplier changes a cost, the shop owner approves the new price in Telegram and it appears in this shop within seconds.</p>
+    </div>
+    <div class="perks">
+      <div class="perk"><b>Live</b><span>prices and stock</span></div>
+      <div class="perk"><b>10%</b><span>off 50+ units</span></div>
+      <div class="perk"><b id="pShip">Free</b><span>delivery over 75</span></div>
+    </div>
+  </section>
+  <div class="bar">
+    <div class="chips" id="chips" role="group" aria-label="Categories"></div>
+    <div class="sort"><label for="sort" style="margin-right:6px;color:var(--muted)">Sort</label>
+      <select id="sort"><option value="feat">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="az">Name A to Z</option></select></div>
+  </div>
+  <main class="grid" id="grid" aria-live="polite"></main>
+</div>
+
+<section class="owner" id="owner" hidden>
+  <div class="owner-in">
+    <div>
+      <a class="btn" href="#shop" style="margin-bottom:14px">&larr; Back to shop</a>
+      <h2>Owner view: live from CostSync</h2>
+      <p class="lead">Prices in the shop are the ones in your CostSync products table. Supplier emails, PDFs, WhatsApp messages and bill photos create a price proposal in Telegram. Only after you approve it does the table change, and the shop follows.</p>
+    </div>
+    <ol class="steps">
+      <li><b>Supplier sends a change</b><br>By email, PDF, WhatsApp or a photo of a bill.</li>
+      <li><b>CostSync calculates</b><br>Currency, landed cost, market prices and a suggested shelf price.</li>
+      <li><b>You approve in Telegram</b><br>Approve or reject on the card, or in the owner panel. Nothing changes before you tap.</li>
+      <li><b>The shop updates</b><br>The new price shows here within <span id="secs">20</span> seconds.</li>
+    </ol>
+    <div class="kpis">
+      <div class="kpi"><span>Products tracked</span><b id="kProd">0</b></div>
+      <div class="kpi"><span>Prices changed after approval</span><b id="kChg">0</b></div>
+      <div class="kpi"><span>Low stock (10 or fewer)</span><b id="kLow">0</b></div>
+      <div class="kpi"><span>Last refresh</span><b id="kTime" style="font-size:20px">-</b></div>
+    </div>
+    <div>
+      <h3 style="font-size:16px;margin-bottom:8px">Approved price changes</h3>
+      <div class="wrapx"><table class="tbl"><thead><tr><th>Product</th><th class="num">Old price</th><th class="num">New price</th><th class="num">Change</th><th>When</th></tr></thead><tbody id="chgBody"><tr><td colspan="5" class="note">No approved changes yet. Send a sample supplier message and approve it in Telegram.</td></tr></tbody></table></div>
+    </div>
+    <div>
+      <h3 style="font-size:16px;margin-bottom:8px">Decision history</h3>
+      <p class="note" style="margin:0 0 8px">Every decision you make in Telegram or the owner panel is saved here. The Friday report in Telegram sums up the week.</p>
+      <div class="wrapx"><table class="tbl"><thead><tr><th>When</th><th>Product</th><th>Supplier</th><th>Source</th><th>Decision</th><th class="num">Old price</th><th class="num">New price</th></tr></thead><tbody id="hisBody"><tr><td colspan="7" class="note">No decisions saved yet.</td></tr></tbody></table></div>
+    </div>
+    <div class="kpi" style="max-width:none"><span>Accuracy checks</span><div style="font-size:14px;font-weight:500;line-height:1.5;margin-top:6px">Every price CostSync reads must appear in the exact line it quotes. If the number is not in that line, the change is dropped and not trusted. The Telegram card shows the quoted line with a green tick, so you can verify it in two seconds. Supplier prices in another currency are converted with your set exchange rates, or skipped if no rate is set. Market prices come from live Google Shopping search, or from saved competitor prices when live search finds nothing.</div></div>
+    <div>
+      <h3 style="font-size:16px;margin-bottom:8px">Add or update a product</h3>
+      <p class="note" style="margin:0 0 8px">New products and offers go straight into CostSync. From then on, supplier emails for that product (matched by supplier domain, code or name) get a price proposal in Telegram, and you approve it as usual. To change an existing product, use its code and fill only what changes.</p>
+      <form id="pf" class="pform" autocomplete="off">
+        <label>Owner key<input id="f_ownerKey" type="password" required></label>
+        <label>Product code<input id="f_sku" required placeholder="ELX-1050"></label>
+        <label>Name<input id="f_name" placeholder="Product name"></label>
+        <label>Category<input id="f_category" placeholder="Computers"></label>
+        <label>Shop price<input id="f_price" type="number" step="0.01" min="0"></label>
+        <label>Supplier cost<input id="f_cost" type="number" step="0.01" min="0"></label>
+        <label>Supplier email domain<input id="f_supplierDomain" placeholder="alnoortrading.ae"></label>
+        <label>Stock<input id="f_stock" type="number" min="0"></label>
+        <label>Sales per month<input id="f_unitsPerMonth" type="number" min="0"></label>
+        <label>Minimum margin %<input id="f_minMargin" type="number" step="1" min="0" max="89" placeholder="20"></label>
+        <label>Competitor prices<input id="f_competitorPrices" placeholder="610, 640, 599"></label>
+        <label>Photo link<input id="f_imageUrl" placeholder="https://..."></label>
+        <label>Short description<input id="f_description"></label>
+        <label>Offer label (empty removes it)<input id="f_offerLabel" placeholder="Eid offer"></label>
+        <div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="submit" id="pfBtn">Save product</button><span class="note" id="pfMsg" role="status"></span></div>
+      </form>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" id="refreshNow">Refresh now</button>
+      <a class="btn" id="panelLink" target="_blank" rel="noopener" href="#">Open CostSync control panel</a>
+    </div>
+  </div>
+</section>
+
+<footer style="max-width:1200px;margin:0 auto;padding:24px 16px 40px;color:var(--muted);font-size:13px">
+  Gulf Volt is a demo shop for the CostSync hackathon project. Prices and stock come from the CostSync database. Orders are saved in CostSync and the owner is notified in Telegram. Product photos come from public web sources; check each licence before commercial use.
+</footer>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Shopping cart">
+  <h2>Your cart <button class="btn" id="closeCart" type="button">Close</button></h2>
+  <div class="items" id="items"></div>
+  <div class="sum">
+    <div><span>Subtotal</span><span id="sSub">0</span></div>
+    <div id="sDiscRow"><span>Volume discount</span><span id="sDisc">0</span></div>
+    <div class="note" style="display:block">5% off 10+ of one item, 10% off 50+. Final totals are calculated by CostSync at checkout.</div>
+    <button class="btn primary" id="checkout" type="button">Checkout</button>
+  </div>
+</aside>
+<div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <h2 id="mt" style="font-size:20px">Checkout</h2>
+  <div id="mbody"></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="products.js"></script>
+<script>
+(function(){
+var CFG=window.COSTSYNC||{}, CUR=CFG.currency||'€', BASE=(CFG.apiBase||'').replace(/\/$/,'');
+var P=(window.PRODUCTS||[]).map(function(p,i){return {sku:p.sku,name:p.name,img:p.img,cat:p.cat,spec:p.spec,price:p.price,previous:p.price,changedAt:'',stock:p.stock,order:i};});
+var CATS=['All'];P.forEach(function(p){if(CATS.indexOf(p.cat)<0)CATS.push(p.cat);});
+var PH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eef1f5"/><text x="200" y="160" font-family="Arial" font-size="22" fill="#8a96a8" text-anchor="middle">Photo coming soon</text></svg>');
+var state={cat:'All',q:'',sort:'feat',cart:{},live:false,lastOk:null};
+try{var sv=JSON.parse(localStorage.getItem('gv2-cart')||'{}');if(sv&&typeof sv==='object')state.cart=sv;}catch(e){}
+function $(id){return document.getElementById(id);}
+function money(n){return CUR+Number(n).toFixed(2);}
+function byId(s){return P.filter(function(p){return p.sku===s;})[0];}
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove('on');},2800);}
+function saveCart(){try{localStorage.setItem('gv2-cart',JSON.stringify(state.cart));}catch(e){}}
+$('secs').textContent=CFG.refreshSeconds||20;
+
+/* ---------- live data from CostSync ---------- */
+function getJson(url,opts){return fetch(url,opts).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+function loadProducts(first){
+  var url=BASE+(CFG.productsPath||'/costsync-store-products');
+  var h={'ngrok-skip-browser-warning':'1'};
+  return getJson(url,{headers:h,cache:'no-store'}).catch(function(){return getJson(url,{cache:'no-store'});}).then(function(d){
+    var rows=(d&&d.products)||[];var changed=[];var added=false;
+    rows.forEach(function(r){var p=byId(r.sku);
+      if(!p){p={sku:r.sku,name:r.name||r.sku,img:r.imageUrl||PH,cat:r.category||'New arrivals',spec:r.description||'',price:Number(r.price),previous:Number(r.price),changedAt:'',stock:0,order:P.length,offer:''};P.push(p);added=true;}
+      else{if(r.name)p.name=r.name;if(r.imageUrl)p.img=r.imageUrl;if(r.description)p.spec=r.description;if(r.category&&!p.cat)p.cat=r.category;}
+      p.offer=r.offer||'';
+      var np=Number(r.price);
+      if(!first&&state.live&&np!==p.price)changed.push(p);
+      p.price=np;p.previous=Number(r.previousPrice)||np;p.changedAt=r.changedAt||'';p.stock=Number(r.stock)||0;});
+    if(added)buildChips();
+    state.live=true;state.lastOk=new Date();setLive();render();cart();drawOwner();
+    changed.forEach(function(p){toast(p.name+' is now '+money(p.price));var el=$('p-'+p.sku);if(el){el.classList.add('flash');setTimeout(function(){el.classList.remove('flash');},3000);}});
+  }).catch(function(){state.live=false;setLive();cart();});
+}
+function setLive(){var l=$('live');l.className='live '+(state.live?'ok':'bad');$('liveTxt').textContent=state.live?'Live from CostSync':'Offline';$('offline').hidden=state.live;$('checkout').disabled=!state.live||!Object.keys(state.cart).length;}
+
+/* ---------- shop grid ---------- */
+var chips=$('chips');
+function buildChips(){CATS=['All'];P.forEach(function(p){if(p.cat&&CATS.indexOf(p.cat)<0)CATS.push(p.cat);});if(CATS.indexOf(state.cat)<0)state.cat='All';chips.innerHTML='';
+  CATS.forEach(function(c){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c;b.setAttribute('aria-pressed',c===state.cat?'true':'false');
+    b.onclick=function(){state.cat=c;[].forEach.call(chips.children,function(x){x.setAttribute('aria-pressed',x.textContent===c?'true':'false');});render();};chips.appendChild(b);});}
+buildChips();
+$('q').oninput=function(e){state.q=e.target.value.trim().toLowerCase();if(location.hash==='#owner')location.hash='shop';render();};
+$('sort').onchange=function(e){state.sort=e.target.value;render();};
+function render(){
+  var list=P.filter(function(p){return (state.cat==='All'||p.cat===state.cat)&&(!state.q||(p.name+' '+p.spec+' '+p.cat).toLowerCase().indexOf(state.q)>-1);});
+  if(state.sort==='low')list.sort(function(a,b){return a.price-b.price;});
+  if(state.sort==='high')list.sort(function(a,b){return b.price-a.price;});
+  if(state.sort==='az')list.sort(function(a,b){return a.name.localeCompare(b.name);});
+  var g=$('grid');g.innerHTML='';
+  if(!list.length){g.innerHTML='<div class="empty">No products match. Clear the search or pick another category.</div>';return;}
+  list.forEach(function(p){
+    var upd=p.previous!==p.price, out=p.stock<=0;
+    var c=document.createElement('article');c.className='card';c.id='p-'+p.sku;
+    c.innerHTML='<div class="pic">'+(out?'<span class="tag low">Sold out</span>':(p.offer?'<span class="tag" style="background:#0b7a4b">'+esc(p.offer)+'</span>':upd?'<span class="tag">Price updated</span>':(p.stock<=10?'<span class="tag low">Only '+p.stock+' left</span>':'')))+'<img loading="lazy" alt="'+esc(p.name)+'" src="'+esc(p.img)+'"></div>'+
+      '<div class="info"><span class="cat">'+esc(p.cat)+'</span><span class="name">'+esc(p.name)+'</span><span class="spec">'+esc(p.spec)+'</span>'+
+      '<div class="row"><span class="price">'+(upd?'<span class="was">'+money(p.previous)+'</span>':'')+money(p.price)+'</span><button type="button" class="btn primary" data-add="'+esc(p.sku)+'"'+(out?' disabled':'')+'>Add</button></div></div>';
+    g.appendChild(c);});
+}
+$('grid').addEventListener('click',function(e){var s=e.target.getAttribute&&e.target.getAttribute('data-add');if(s)add(s,1);});
+
+/* ---------- cart ---------- */
+function tier(q){return q>=50?0.10:q>=10?0.05:0;}
+function add(sku,d){var p=byId(sku);if(!p)return;var q=(state.cart[sku]||0)+d;if(q>p.stock){q=p.stock;toast('Only '+p.stock+' of '+p.name+' in stock');}
+  if(q<=0)delete state.cart[sku];else state.cart[sku]=q;saveCart();cart();if(d>0&&q>0)toast(p.name+' added to cart');}
+function totals(){var n=0,sub=0,disc=0;Object.keys(state.cart).forEach(function(k){var p=byId(k);if(!p)return;var q=state.cart[k];n+=q;sub+=q*p.price;disc+=q*p.price*tier(q);});return {n:n,sub:sub,disc:disc};}
+function cart(){
+  var t=totals(),box=$('items');box.innerHTML='';
+  Object.keys(state.cart).forEach(function(k){var p=byId(k);if(!p){delete state.cart[k];return;}var q=state.cart[k];
+    var r=document.createElement('div');r.className='it';
+    r.innerHTML='<img alt="" src="'+esc(p.img)+'"><div><div class="n">'+esc(p.name)+'</div><div class="qty"><button type="button" data-d="-1" data-s="'+esc(p.sku)+'" aria-label="Fewer">-</button><span>'+q+'</span><button type="button" data-d="1" data-s="'+esc(p.sku)+'" aria-label="More">+</button></div></div><b>'+money(q*p.price)+'</b>';
+    box.appendChild(r);});
+  if(!t.n)box.innerHTML='<p class="note" style="padding:12px 0">Your cart is empty.</p>';
+  $('cartCount').textContent=t.n;$('sSub').textContent=money(t.sub);$('sDisc').textContent='-'+money(t.disc);$('sDiscRow').hidden=!t.disc;
+  $('checkout').disabled=!state.live||!t.n;
+}
+$('items').addEventListener('click',function(e){var d=e.target.getAttribute('data-d');if(d)add(e.target.getAttribute('data-s'),+d);});
+function openCart(on){$('drawer').classList.toggle('on',on);$('scrim').classList.toggle('on',on);}
+$('openCart').onclick=function(){openCart(true);};$('closeCart').onclick=function(){openCart(false);};
+$('scrim').onclick=function(){openCart(false);};
+function closeModal(){$('modal').classList.remove('on');}
+
+$('checkout').onclick=function(){
+  var m=$('modal');m.classList.add('on');
+  $('mbody').innerHTML='<form id="oform" style="display:grid;gap:10px" novalidate>'+
+   '<label>Full name<input id="fn" autocomplete="name"></label>'+
+   '<label>Email<input id="fe" type="email" autocomplete="email"></label>'+
+   '<label>Phone<input id="fp" type="tel" autocomplete="tel"></label>'+
+   '<label>Delivery address<textarea id="fa" rows="2" autocomplete="street-address"></textarea></label>'+
+   '<label>Payment<select id="fpay"><option value="cod">Cash on delivery</option><option value="bank">Bank transfer</option></select></label>'+
+   '<label>Coupon code (optional)<input id="fc"></label>'+
+   '<div class="err" id="ferr" role="alert"></div>'+
+   '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="mc">Cancel</button><button class="btn primary" type="submit" id="mp">Place order</button></div></form>';
+  $('mc').onclick=closeModal;
+  $('oform').onsubmit=function(ev){ev.preventDefault();placeOrder();};
+};
+function placeOrder(){
+  var btn=$('mp');btn.disabled=true;btn.textContent='Placing order';$('ferr').textContent='';
+  var body={customer:{name:$('fn').value,email:$('fe').value,phone:$('fp').value,address:$('fa').value},
+    lines:Object.keys(state.cart).map(function(k){var p=byId(k);return {sku:k,name:p.name,qty:state.cart[k],listPrice:p.price};}),
+    payment:$('fpay').value==='bank'?'bank':'cod',coupon:$('fc').value.trim(),note:''};
+  fetch(BASE+(CFG.orderPath||'/costsync-store-order'),{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'1'},body:JSON.stringify(body)})
+   .then(function(r){return r.json().catch(function(){return {ok:false,error:'The shop could not read the answer. Try again.'};});})
+   .then(function(res){
+     if(!res||!res.ok){$('ferr').textContent=(res&&res.error)||'The order was not accepted.';btn.disabled=false;btn.textContent='Place order';return;}
+     state.cart={};saveCart();cart();loadProducts(false);
+     var t=res.totals||{};
+     $('mbody').innerHTML='<p style="margin:0"><b>Order '+esc(res.id)+' received.</b> The shop owner has been notified.</p>'+
+       '<table class="tbl"><tbody><tr><td>Subtotal</td><td class="num">'+money(t.sub||0)+'</td></tr>'+(t.discount?'<tr><td>Volume discount</td><td class="num">-'+money(t.discount)+'</td></tr>':'')+(t.coupon?'<tr><td>Coupon</td><td class="num">-'+money(t.coupon)+'</td></tr>':'')+'<tr><td>Delivery</td><td class="num">'+(t.ship?money(t.ship):'Free')+'</td></tr><tr><td><b>Total</b></td><td class="num"><b>'+money(t.total||res.total||0)+'</b></td></tr></tbody></table>'+
+       '<div style="text-align:right"><button class="btn primary" type="button" id="md">Done</button></div>';
+     $('md').onclick=function(){closeModal();openCart(false);};
+   }).catch(function(){$('ferr').textContent='Cannot reach the shop server. Check your connection and try again.';btn.disabled=false;btn.textContent='Place order';});
+}
+
+/* ---------- owner view ---------- */
+function drawOwner(){
+  $('kProd').textContent=P.length;
+  var ch=P.filter(function(p){return p.previous!==p.price;}).sort(function(a,b){return String(b.changedAt).localeCompare(String(a.changedAt));});
+  $('kChg').textContent=ch.length;
+  $('kLow').textContent=P.filter(function(p){return p.stock<=10;}).length;
+  $('kTime').textContent=state.lastOk?state.lastOk.toLocaleTimeString():'-';
+  var b=$('chgBody');
+  if(!ch.length){b.innerHTML='<tr><td colspan="5" class="note">No approved changes yet. Send a sample supplier message and approve it in Telegram.</td></tr>';return;}
+  b.innerHTML=ch.map(function(p){var pct=(p.price-p.previous)/p.previous*100;var when=p.changedAt?new Date(p.changedAt):null;
+    return '<tr><td>'+esc(p.name)+'</td><td class="num">'+money(p.previous)+'</td><td class="num">'+money(p.price)+'</td><td class="num '+(pct>0?'up':'down')+'">'+(pct>0?'+':'')+pct.toFixed(1)+'%</td><td>'+(when&&!isNaN(when)?when.toLocaleString():'')+'</td></tr>';}).join('');
+}
+var DL={approved:'Approved',pass:'Passed on',split:'Split',absorb:'Absorbed',reject:'Rejected'};
+function loadHistory(){
+  var url=BASE+(CFG.historyPath||'/costsync-store-history');
+  return getJson(url,{headers:{'ngrok-skip-browser-warning':'1'},cache:'no-store'}).catch(function(){return getJson(url,{cache:'no-store'});}).then(function(d){
+    var rows=(d&&d.decisions)||[];var b=$('hisBody');
+    if(!rows.length){b.innerHTML='<tr><td colspan="7" class="note">No decisions saved yet.</td></tr>';return;}
+    b.innerHTML=rows.slice(0,40).map(function(r){var w=r.at?new Date(r.at):null;
+      return '<tr><td>'+(w&&!isNaN(w)?w.toLocaleString():'')+'</td><td>'+esc(r.product)+'</td><td>'+esc(r.supplier)+'</td><td>'+esc(r.channel)+'</td><td>'+esc(DL[r.decision]||r.decision)+'</td><td class="num">'+money(r.oldPrice)+'</td><td class="num">'+money(r.newPrice)+'</td></tr>';}).join('');
+  }).catch(function(){});
+}
+var FIELDS=['sku','name','category','price','cost','supplierDomain','stock','unitsPerMonth','minMargin','competitorPrices','imageUrl','description','offerLabel'];
+try{$('f_ownerKey').value=sessionStorage.getItem('gv2-key')||'';}catch(e){}
+$('pf').addEventListener('submit',function(e){e.preventDefault();var body={ownerKey:$('f_ownerKey').value};
+  FIELDS.forEach(function(k){var v=$('f_'+k).value.trim();if(v!==''||k==='offerLabel'&&$('f_'+k).dataset.touched)body[k]=v;});
+  if($('f_offerLabel').value.trim()==='' && $('f_offerLabel').dataset.touched)body.offerLabel='';
+  try{sessionStorage.setItem('gv2-key',body.ownerKey);}catch(x){}
+  var btn=$('pfBtn'),msg=$('pfMsg');btn.disabled=true;msg.textContent='Saving...';
+  fetch(BASE+(CFG.productSavePath||'/costsync-store-product-save'),{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'1'},body:JSON.stringify(body)})
+   .then(function(r){return r.json().catch(function(){return {ok:false,error:'Unexpected answer from the server.'};});})
+   .then(function(d){btn.disabled=false;if(d&&d.ok){msg.textContent=(d.updated?'Updated ':'Added ')+d.sku+'. It is live in the shop and CostSync now watches it.';$('pf').reset();try{$('f_ownerKey').value=sessionStorage.getItem('gv2-key')||'';}catch(x){}loadProducts(false);}else msg.textContent=(d&&d.error)||'Could not save.';})
+   .catch(function(){btn.disabled=false;msg.textContent='Cannot reach the shop server.';});});
+$('f_offerLabel').addEventListener('input',function(){this.dataset.touched='1';});
+$('refreshNow').onclick=function(){Promise.all([loadProducts(false),loadHistory()]).then(function(){toast('Refreshed');});};
+$('panelLink').href=CFG.controlPanel||'#';
+
+/* ---------- views ---------- */
+function route(){var o=location.hash==='#owner';$('viewShop').hidden=o;$('owner').hidden=!o;
+  var n=$('navOwner');n.textContent=o?'Shop':'Owner view';n.setAttribute('href',o?'#shop':'#owner');openCart(false);window.scrollTo(0,0);}
+window.addEventListener('hashchange',route);
+
+render();cart();drawOwner();route();setLive();
+loadProducts(true);loadHistory();
+setInterval(function(){loadProducts(false);if(location.hash==='#owner')loadHistory();},Math.max(5,CFG.refreshSeconds||20)*1000);
+})();
+</script>
+</body>
+</html>

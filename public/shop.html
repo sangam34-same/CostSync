@@ -746,9 +746,9 @@ function closeAuth(){$('authModal').classList.remove('on');$('aPass').value='';$
 function showCode(email){pendingEmail=email;$('authTabs').hidden=true;$('codeTo').textContent=email;$('authForm').hidden=true;$('codeForm').hidden=false;$('cErr').textContent='';$('aCode').value='';$('authTitle').textContent='Check your email';setTimeout(function(){$('aCode').focus();},50);}
 function signedIn(){var seller=authMode==='seller'||authMode==='sellerup';
   loadMe().then(function(){
-    if(seller){
-      if(ME&&ME.isOwner){closeAuth();toast('Opening the seller portal…');location.href='/owner';return;}
-      showSellerNote();return;}
+    // The seller account always lands on its dashboard, whichever tab was used to log in.
+    if(ME&&ME.isOwner){closeAuth();toast('Opening your dashboard…');location.replace('/owner');return;}
+    if(seller){showSellerNote();return;}
     closeAuth();toast('Welcome'+(ME&&ME.name?', '+ME.name.split(' ')[0]:'')+'!');});}
 var pendingBiz='';
 function showSellerNote(){

@@ -76,3 +76,13 @@ export function rateLimited(req: Request, limit = 60, windowMs = 60_000, bucket 
 export function tooMany() {
   return Response.json({ error: "too many requests" }, { status: 429 });
 }
+
+/**
+ * Owner access: a signed-in owner account (verified email listed in OWNER_EMAILS), or, for
+ * scripts and the scheduler, the server-side OWNER_KEY header. The key is never shown in the UI.
+ */
+export async function isOwnerRequest(req: Request, bodyKey?: string | null): Promise<boolean> {
+  if ((req.headers.get("x-owner-key") || bodyKey) && isOwner(req, bodyKey)) return true;
+  const { currentUser } = await import("./auth-server");
+  return !!(await currentUser())?.isOwner;
+}

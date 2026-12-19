@@ -7,6 +7,7 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import { env, settings } from "./env";
 import { normalise } from "./match";
+import { convertCost, normaliseCurrency } from "./verify";
 
 export type Offer = { seller: string; price: number; currency: string; url?: string | null };
 export type MarketResult = {
@@ -36,17 +37,37 @@ export function parsePrice(raw: unknown): number | null {
 
 type SerperItem = { title?: string; source?: string; link?: string; price?: string | number };
 
-/** Pure: turns raw Serper shopping results into the lowest few matching offers. */
-export function filterOffers(productName: string, items: SerperItem[], currency: string): Offer[] {
+/** The currency written in a price string: "AED 79.00" -> AED, "€12" -> EUR. Null when none is written. */
+export function priceCurrency(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const label = raw.replace(/[\d.,]+/g, " ").trim().split(/\s+/)[0];
+  return label ? normaliseCurrency(label) : null;
+}
+
+/**
+ * Pure: turns raw Serper shopping results into the lowest few matching offers, in the shop currency.
+ * Results come in the market country's currency (AED for "ae"). An offer in a currency with no
+ * rate in FX_RATES is dropped, so it is never compared with the shop price at the wrong scale.
+ */
+export function filterOffers(
+  productName: string,
+  items: SerperItem[],
+  shopCurrency: string,
+  rates: Map<string, number> = new Map(),
+): Offer[] {
   const seen = new Set<string>();
   return items
     .filter((i) => i.title && titleMatches(productName, i.title) && !EXCLUDE.test(i.title))
-    .map((i) => ({
-      seller: i.source?.trim() || "Unknown seller",
-      price: parsePrice(i.price) ?? NaN,
-      currency,
-      url: i.link ?? null,
-    }))
+    .map((i) => {
+      const raw = parsePrice(i.price);
+      const converted = raw == null ? null : convertCost(raw, priceCurrency(i.price) ?? shopCurrency, shopCurrency, rates);
+      return {
+        seller: i.source?.trim() || "Unknown seller",
+        price: converted == null ? NaN : Math.round(converted * 100) / 100,
+        currency: shopCurrency,
+        url: i.link ?? null,
+      };
+    })
     .filter((o) => Number.isFinite(o.price) && o.price > 0)
     .sort((a, b) => a.price - b.price)
     .filter((o) => (seen.has(o.seller) ? false : (seen.add(o.seller), true)))
@@ -59,7 +80,7 @@ async function serper(query: string): Promise<SerperItem[]> {
   const res = await fetch("https://google.serper.dev/shopping", {
     method: "POST",
     headers: { "X-API-KEY": key, "content-type": "application/json" },
-    body: JSON.stringify({ q: query, gl: settings.marketCountry(), num: 20 }),
+    body: JSON.stringify({ q: query, gl: settings.marketCountry(), num: 10 }),
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) throw new Error(`serper ${res.status}`);
@@ -80,10 +101,16 @@ async function storedOffers(sku: string): Promise<Offer[]> {
   return [...latest.values()].sort((a, b) => a.price - b.price).slice(0, KEEP);
 }
 
+/** Lowest stored competitor price for a product (latest price per seller), or null. */
+export async function lowestStoredPrice(sku: string): Promise<number | null> {
+  const offers = await storedOffers(sku);
+  return offers.length ? offers[0].price : null;
+}
+
 export async function checkMarket(product: { sku: string; name: string }): Promise<MarketResult> {
   const currency = settings.currency();
   try {
-    const offers = filterOffers(product.name, await serper(product.name), currency);
+    const offers = filterOffers(product.name, await serper(product.name), currency, settings.fxRates());
     if (offers.length > 0) {
       await db()
         .insert(schema.competitorPrices)

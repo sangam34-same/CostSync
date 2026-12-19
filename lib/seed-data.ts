@@ -56,7 +56,6 @@ Please note our new trade prices effective Monday (excl. VAT, in EUR):
 - ELX-1001 Nova X Smartphone: EUR 470.00 per unit (was EUR 435.70)
 - ELX-1006 Wireless Earbuds: +8%
 - ELX-1017 Power Bank 20000 mAh: now EUR 22.50
-- Lumen Ring Light 18 in: EUR 31.00
 
 Best regards,
 Sales Desk, Al Noor Electronics Trading`;

@@ -75,3 +75,26 @@ describe("offerLabel", () => {
     expect(offerLabel({ oldPrice: 100, newPrice: 104.99, lowestMarket: 99 })).toBeNull();
   });
 });
+
+import { passOnPrice } from "@/lib/pricing";
+
+describe("passOnPrice (a cost change never lowers today's margin)", () => {
+  const base = { minMarginPct: 20, vatPct: 5 };
+  it("cost up: price rises in proportion, keeping the current margin", () => {
+    // monitor: 263.56 -> 279 cost; old price 368.99 earns ~32%
+    const p = passOnPrice({ ...base, oldPrice: 368.99, oldCost: 263.56, newCost: 279 });
+    expect(p).toBeCloseTo(390.61, 1);
+    expect(marginPct(p, 279, 5)).toBeCloseTo(marginPct(368.99, 263.56, 5), 1);
+  });
+  it("never goes below the minimum-margin price", () => {
+    // old price already thin (19% margin): floor wins
+    const p = passOnPrice({ ...base, oldPrice: 609.99, oldCost: 470, newCost: 480 });
+    expect(p).toBeGreaterThanOrEqual(priceFromCost({ cost: 480, minMarginPct: 20, vatPct: 5 }));
+  });
+  it("cost down: price drops by the saving, profit per unit unchanged", () => {
+    const p = passOnPrice({ ...base, oldPrice: 83.99, oldCost: 59.99, newCost: 54.5 });
+    expect(p).toBeLessThan(83.99);
+    const profit = (price: number, cost: number) => price / 1.05 - cost;
+    expect(profit(p, 54.5)).toBeCloseTo(profit(83.99, 59.99), 2);
+  });
+});

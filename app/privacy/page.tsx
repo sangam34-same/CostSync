@@ -1,0 +1,60 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "CostSync · Privacy policy",
+  description: "How CostSync handles email, supplier documents and shop data.",
+};
+
+const updated = "17 December 2026";
+
+export default function PrivacyPage() {
+  const contact = process.env.PRIVACY_CONTACT_EMAIL;
+  return (
+    <main style={{ maxWidth: 760, margin: "0 auto", padding: "48px 20px 80px", lineHeight: 1.6, fontFamily: "system-ui, sans-serif", color: "#1d2433" }}>
+      <p style={{ margin: 0, fontSize: 14 }}>
+        <a href="/">Gulf Volt shop</a> · <a href="/impact">About CostSync</a>
+      </p>
+      <h1 style={{ marginBottom: 4 }}>Privacy policy</h1>
+      <p style={{ marginTop: 0, color: "#5b6475" }}>CostSync pricing agent for the Gulf Volt shop. Last updated {updated}.</p>
+
+      <h2>What CostSync does</h2>
+      <p>
+        CostSync reads price updates from suppliers, works out a fair new shop price, and asks the shop owner to approve it.
+        No price changes without the owner&apos;s approval.
+      </p>
+
+      <h2>Gmail access</h2>
+      <ul>
+        <li>CostSync connects only to the shop owner&apos;s own Gmail account, with <b>read-only</b> access (<code>gmail.readonly</code>).</li>
+        <li>It only opens emails whose sender or subject marks them as a supplier price update (for example a subject with “price”, “quote” or “invoice”), from the last 2 days.</li>
+        <li>It never sends, deletes, labels or marks emails as read, and never reads other emails.</li>
+        <li>Email content is used only to extract product prices. It is not sold, shared for advertising, or used to train AI models by CostSync.</li>
+        <li>
+          CostSync&apos;s use of information received from Google APIs adheres to the{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
+        </li>
+      </ul>
+
+      <h2>Where data goes</h2>
+      <ul>
+        <li><b>AI reading:</b> the text, photo or PDF of a supplier price update is sent to Groq, and to Google Gemini as a backup, only to read the prices.</li>
+        <li><b>Market prices:</b> product names are searched on Serper (Google Shopping results) to compare competitor prices.</li>
+        <li><b>Approvals:</b> price proposals are sent to the owner on Telegram.</li>
+        <li><b>Storage:</b> products, prices, proposals, orders and an audit log are stored in a Neon Postgres database. Full emails are not stored; only the sender address, the subject and the quoted price line are kept.</li>
+      </ul>
+
+      <h2>Shop customers</h2>
+      <p>
+        When you order, your name, email, phone, address and order are stored so the shop can deliver it. They are not used for
+        anything else and are not shared except to deliver your order.
+      </p>
+
+      <h2>Removing access and data</h2>
+      <p>
+        The owner can remove CostSync&apos;s Gmail access at any time at{" "}
+        <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. To ask for your data to be deleted,
+        contact {contact ? <a href={`mailto:${contact}`}>{contact}</a> : "the shop owner"}.
+      </p>
+    </main>
+  );
+}

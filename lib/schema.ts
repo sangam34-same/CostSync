@@ -127,3 +127,17 @@ export const processedMessages = pgTable(
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type PendingChange = typeof pendingChanges.$inferSelect;
+
+/** One-time promo codes handed out by the offer banner: each visit gets its own, usable once. */
+export const promoCodes = pgTable(
+  "promo_codes",
+  {
+    code: text("code").primaryKey(),
+    pct: doublePrecision("pct").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    orderId: text("order_id"),
+  },
+  (t) => [index("promo_codes_expires_idx").on(t.expiresAt)],
+);

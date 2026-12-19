@@ -15,7 +15,10 @@ type Pending = {
   status: string;
   createdAt: string;
   market: { source: string; lowest: number | null; note?: string } | null;
-  options: Record<"pass" | "split" | "absorb", { price: number; marginPct: number; belowMin: boolean; label: string | null }> | null;
+  options: Record<
+    "pass" | "split" | "absorb",
+    { price: number; marginPct: number; belowMin: boolean; label: string | null; belowMarket?: boolean | null; adjusted?: string | null }
+  > | null;
   decision: "pass" | "split" | "absorb" | null;
   finalPrice: number | null;
   quote: string | null;
@@ -29,49 +32,45 @@ const CHOICES = [
 const DECISION_TEXT: Record<string, string> = { pass: "Passed on", split: "Split", absorb: "Absorbed" };
 type Audit = { id: number; ts: string; event: string; sku: string | null; actor: string; details: unknown };
 
-const KEY_STORE = "costsync-owner-key";
+type Me = { name: string; email: string; isOwner: boolean; emailVerified: boolean } | null;
 
 export default function OwnerPanel() {
-  const [key, setKey] = useState("");
-  const [authed, setAuthed] = useState(false);
+  // undefined = still checking, null = signed out
+  const [me, setMe] = useState<Me | undefined>(undefined);
+  const authed = !!me?.isOwner;
   const [pending, setPending] = useState<Pending[]>([]);
   const [recent, setRecent] = useState<Pending[]>([]);
   const [audit, setAudit] = useState<Audit[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const call = useCallback(
-    async (path: string, init: RequestInit = {}) => {
-      const res = await fetch(path, {
-        ...init,
-        headers: { "content-type": "application/json", "x-owner-key": key, ...(init.headers ?? {}) },
-        cache: "no-store",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 401) setAuthed(false);
-      return { ok: res.ok, status: res.status, data };
-    },
-    [key],
-  );
+  // Owner calls ride on the login session cookie; no key in the browser.
+  const call = useCallback(async (path: string, init: RequestInit = {}) => {
+    const res = await fetch(path, {
+      ...init,
+      headers: { "content-type": "application/json", ...(init.headers ?? {}) },
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) setMe((m) => (m ? { ...m, isOwner: false } : m));
+    return { ok: res.ok, status: res.status, data };
+  }, []);
 
   const refresh = useCallback(async () => {
-    if (!key) return;
     const r = await call("/api/owner/pending");
     if (r.ok) {
-      setAuthed(true);
       setPending(r.data.pending);
       setRecent(r.data.recent);
       setAudit(r.data.audit);
     }
-  }, [call, key]);
+  }, [call]);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem(KEY_STORE);
-    if (!saved) return;
-    setKey(saved);
-    fetch("/api/owner/pending", { headers: { "x-owner-key": saved }, cache: "no-store" }).then((r) => {
-      if (r.ok) setAuthed(true);
-    });
+    fetch("/api/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setMe(d.user ?? null))
+      .catch(() => setMe(null));
   }, []);
 
   useEffect(() => {
@@ -94,26 +93,35 @@ export default function OwnerPanel() {
     refresh();
   }
 
+  async function logout() {
+    await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
+    window.location.href = "/";
+  }
+
   if (!authed) {
     return (
-      <div className="wrap" style={{ maxWidth: 420 }}>
+      <div className="wrap" style={{ maxWidth: 460 }}>
+        <img src="/img/gulfvolt-logo@2x.png" alt="Gulf Volt" style={{ height: 40, width: "auto", display: "block", marginBottom: 12 }} />
         <h1>Owner panel</h1>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            sessionStorage.setItem(KEY_STORE, key);
-            const r = await call("/api/owner/pending");
-            if (r.ok) setAuthed(true);
-            else setMsg({ ok: false, text: "Wrong owner key" });
-          }}
-        >
-          <label>Owner key</label>
-          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" />
-          <div style={{ marginTop: 12 }}>
-            <button className="primary">Open</button>
-          </div>
-        </form>
-        {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
+        {me === undefined ? (
+          <p className="muted">Checking your login…</p>
+        ) : me === null ? (
+          <>
+            <p>The seller portal is for the Gulf Volt shop owner: review AI price proposals, approve changes and manage products.</p>
+            <a className="btn primary" href="/?login=seller">Seller login</a>
+          </>
+        ) : (
+          <>
+            <p>
+              You are logged in as <b>{me.email}</b>, which does not have seller access
+              {!me.emailVerified ? " (email not verified yet)" : ""}.
+            </p>
+            <div className="row">
+              <a href="/">Back to the shop</a>
+              <button onClick={logout}>Log out</button>
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -121,11 +129,13 @@ export default function OwnerPanel() {
   return (
     <div className="wrap">
       <header className="top">
+        <img src="/img/gulfvolt-logo@2x.png" alt="Gulf Volt" style={{ height: 40, width: "auto", display: "block", marginBottom: 12 }} />
         <h1>Owner panel</h1>
         <div className="row">
           <a href="/">Shop</a>
           <a href="/impact">Impact</a>
-          <button onClick={() => { sessionStorage.removeItem(KEY_STORE); setKey(""); setAuthed(false); }}>Lock</button>
+          <span className="muted">{me?.email}</span>
+          <button onClick={logout}>Log out</button>
         </div>
       </header>
 
@@ -180,6 +190,11 @@ export default function OwnerPanel() {
                             <span className="muted" style={{ color: p.options![c.action].belowMin ? "var(--bad)" : undefined }}>
                               ({p.options![c.action].marginPct.toFixed(1)}%{p.options![c.action].belowMin ? " ⚠️" : ""})
                             </span>
+                            {p.options![c.action].belowMarket === true && <span className="muted"> · under competitors ✅</span>}
+                            {p.options![c.action].belowMarket === false && <span className="muted"> · not under competitors</span>}
+                            {p.options![c.action].adjusted && (
+                              <div className="muted" style={{ fontSize: 12 }}>{p.options![c.action].adjusted}</div>
+                            )}
                           </div>
                         ))
                       : <b>{p.proposedPrice.toFixed(2)}</b>}

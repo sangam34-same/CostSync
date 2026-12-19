@@ -3,6 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Gulf Volt",
+  icons: { icon: "/img/gulfvolt-icon.png", apple: "/img/gulfvolt-icon.png" },
   description: "Electronics with prices kept in sync by CostSync",
 };
 

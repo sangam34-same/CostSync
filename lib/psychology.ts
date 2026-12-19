@@ -33,6 +33,39 @@ export function applyEnding(price: number, ending: string): number {
   }
 }
 
+/**
+ * The highest price with the shop's ending that is strictly below `limit`
+ * (e.g. limit 100, ".99" -> 99.99; limit 99.99 -> 98.99). Used to undercut a competitor.
+ */
+export function endingBelow(limit: number, ending: string): number | null {
+  if (!Number.isFinite(limit) || limit <= 0) return null;
+  const cents = Math.round(limit * 100); // limit in whole cents
+  let candidate: number;
+  switch (ending as PriceEnding) {
+    case ".99":
+    case ".95":
+    case ".90": {
+      const c = Number(ending.slice(1)); // 99, 95 or 90
+      let whole = Math.floor((cents - 1) / 100);
+      if (whole * 100 + c >= cents) whole -= 1;
+      candidate = (whole * 100 + c) / 100;
+      break;
+    }
+    case "9": {
+      let whole = Math.ceil(cents / 100) - 1;
+      while (whole > 0 && whole % 10 !== 9) whole--;
+      candidate = whole;
+      break;
+    }
+    case "whole":
+      candidate = Math.ceil(cents / 100) - 1;
+      break;
+    default:
+      candidate = (cents - 1) / 100;
+  }
+  return candidate > 0 ? round2(candidate) : null;
+}
+
 export type OfferInput = {
   oldPrice: number;
   newPrice: number;

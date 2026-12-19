@@ -31,6 +31,23 @@ export function priceFromCost({ cost, minMarginPct, vatPct, pricesIncludeVat = t
   return round2(shelf);
 }
 
+/**
+ * "Pass on" price for a cost change. Profit per unit never falls:
+ *  - cost up: the price moves in proportion, keeping today's margin percent;
+ *  - cost down: the price drops by exactly the saving (VAT included), keeping today's profit
+ *    per unit and giving the customer the whole saving.
+ * Never below the minimum-margin price.
+ */
+export function passOnPrice(input: { oldPrice: number; oldCost: number; newCost: number; minMarginPct: number; vatPct: number }): number {
+  const floor = priceFromCost({ cost: input.newCost, minMarginPct: input.minMarginPct, vatPct: input.vatPct });
+  if (!(input.oldCost > 0) || !(input.oldPrice > 0)) return floor;
+  const target =
+    input.newCost >= input.oldCost
+      ? input.oldPrice * (input.newCost / input.oldCost)
+      : input.oldPrice - (input.oldCost - input.newCost) * (1 + input.vatPct / 100);
+  return round2(Math.max(floor, target));
+}
+
 /** Margin actually earned at a given shelf price, in percent of the net price. */
 export function marginPct(price: number, cost: number, vatPct: number, pricesIncludeVat = true): number {
   const net = pricesIncludeVat ? price / (1 + vatPct / 100) : price;

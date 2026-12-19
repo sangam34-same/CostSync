@@ -10,13 +10,14 @@ import { settings } from "./env";
 import { audit } from "./audit";
 import { extractFromInput, type SupplierInput } from "./extract";
 import { matchLines } from "./match";
-import { newCostFrom, priceFromCost } from "./pricing";
-import { applyEnding, offerLabel } from "./psychology";
+import { newCostFrom, passOnPrice } from "./pricing";
+import { applyEnding } from "./psychology";
 import { checkMarket, type MarketResult } from "./market";
 import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
 import { DECISION_LABEL, priceOptions, type Decision } from "./decisions";
 import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
-import { approvalButtons, cardText, editCard, escapeHtml, sendOwner } from "./telegram";
+import { approvalButtons, cardCaption, cardText, editCard, editCardPhoto, escapeHtml, money, sendOwner, sendOwnerPhoto } from "./telegram";
+import { renderCardPng, type CardInput } from "./card-image";
 
 export type PipelineResult = {
   proposals: { pendingId: string; sku: string; oldPrice: number; proposedPrice: number }[];
@@ -84,24 +85,27 @@ export async function processSupplierInput(input: SupplierInput, source: string)
       continue;
     }
 
-    const base = priceFromCost({ cost: newCost, minMarginPct: product.minMarginPct, vatPct });
+    // Keep today's margin when the cost moves (never below the minimum margin).
+    const base = passOnPrice({ oldPrice: product.price, oldCost: product.cost, newCost, minMarginPct: product.minMarginPct, vatPct });
     let market: MarketResult;
     try {
       market = await checkMarket(product);
     } catch (e) {
       market = { source: "none", offers: [], lowest: null, note: `Market check failed: ${String(e).slice(0, 120)}` };
     }
-    const proposed = applyEnding(base, ending);
-    const label = offerLabel({ oldPrice: product.price, newPrice: proposed, lowestMarket: market.lowest });
+    // Every option goes through the price guard: never below the minimum margin,
+    // and under the lowest competitor whenever that margin allows it.
     const options = priceOptions({
       oldPrice: product.price,
-      proposedPrice: proposed,
+      proposedPrice: applyEnding(base, ending),
       newCost,
       vatPct,
       minMarginPct: product.minMarginPct,
       ending,
       lowestMarket: market.lowest,
     });
+    const proposed = options.pass.price;
+    const label = options.pass.label;
 
     const pending = await createPending({
       sku: product.sku,
@@ -118,9 +122,16 @@ export async function processSupplierInput(input: SupplierInput, source: string)
     });
 
     try {
-      const msg = await sendOwner(cardText(pending, product.name, market, undefined, product.minMarginPct), {
-        reply_markup: approvalButtons(pending.id, options),
-      });
+      const buttons = approvalButtons(pending.id, options);
+      let msg: { message_id: number } | null = null;
+      // The designed image card first; the text card if drawing or uploading fails.
+      try {
+        const png = await renderCardPng(cardInput(pending, product, market));
+        msg = await sendOwnerPhoto(png, cardCaption(pending, product.name, market), { reply_markup: buttons });
+      } catch (imgErr) {
+        console.warn("image card failed, sending text card", imgErr);
+        msg = await sendOwner(cardText(pending, product.name, market, undefined, product.minMarginPct, product.unitsPerMonth), { reply_markup: buttons });
+      }
       if (msg) await setTelegramMessage(pending.id, msg.message_id);
     } catch (e) {
       console.error("sending approval card failed", e);
@@ -138,8 +149,9 @@ export async function processSupplierInput(input: SupplierInput, source: string)
   if (result.unmatched.length) {
     await audit("lines_unmatched", "agent", { source, count: result.unmatched.length });
     await sendOwner(
-      `❓ ${result.unmatched.length} supplier line(s) did not match a product and were skipped:\n` +
-        result.unmatched.map((u) => `  • ${escapeHtml(u)}`).join("\n"),
+      `ℹ️ <b>Not in your catalogue</b> · ${result.unmatched.length === 1 ? "1 line" : `${result.unmatched.length} lines`} skipped, no price changed\n` +
+        result.unmatched.map((u) => `  • ${escapeHtml(u)}`).join("\n") +
+        `\n<i>Add the product in the owner panel if you want CostSync to track it.</i>`,
     );
   }
   return result;
@@ -149,7 +161,18 @@ export type Action = Decision | "reject";
 
 /** Shared by the Telegram buttons and the owner panel. Edits the card either way. */
 export async function decide(key: string, action: Action, actor: string): Promise<DecisionResult> {
-  const res = action === "reject" ? await reject(key, actor) : await approve(key, actor, action);
+  const res = await applyDecision(key, action, actor);
+  await refreshDecidedCard(res, action, actor);
+  return res;
+}
+
+/** Saves the decision only (fast, one SQL statement): the shop price changes here. */
+export async function applyDecision(key: string, action: Action, actor: string): Promise<DecisionResult> {
+  return action === "reject" ? reject(key, actor) : approve(key, actor, action);
+}
+
+/** Redraws the Telegram card as a receipt (image with banner, or text). Slow: run it after replying. */
+export async function refreshDecidedCard(res: DecisionResult, action: Action, actor: string): Promise<void> {
   if (res.ok) {
     const row = res.row;
     let name = row.productName;
@@ -160,15 +183,53 @@ export async function decide(key: string, action: Action, actor: string): Promis
     if (row.telegramMessageId) {
       const status =
         action === "reject"
-          ? `❌ <b>Rejected</b> by ${escapeHtml(actor)}. Nothing changed.`
-          : `✅ <b>${DECISION_LABEL[action]}</b> by ${escapeHtml(actor)}. ` +
+          ? `✕ <b>Declined</b> · price and cost unchanged\n<i>${escapeHtml(actor)}</i>`
+          : `✓ <b>${({ pass: "Approved", split: "Split approved", absorb: "Kept price" } as const)[action]}</b> · ` +
             (row.finalPrice != null && Math.abs(row.finalPrice - row.oldPrice) >= 0.005
-              ? `Shop price is now ${settings.currency()} ${row.finalPrice.toFixed(2)}.`
-              : `Shop price unchanged; cost updated.`);
-      await editCard(row.telegramMessageId, cardText(row, name, (row.market as MarketResult) ?? null, status));
+              ? `live price <b>${money(row.finalPrice)}</b> <i>(was ${money(row.oldPrice)})</i>`
+              : `live price stays <b>${money(row.oldPrice)}</b>, cost updated`) +
+            `\n<i>${escapeHtml(actor)}</i>`;
+      const text = cardText(row, name, (row.market as MarketResult) ?? null, status);
+      // Photo cards get the approved / declined version of the image; text cards are edited.
+      try {
+        const [product] = await db().select().from(schema.products).where(eqSku(row.sku));
+        if (!row.options || !product) throw new Error("no options or product");
+        const png = await renderCardPng(cardInput(row, product, (row.market as MarketResult) ?? null), {
+          kind: action === "reject" ? "declined" : "approved",
+          title:
+            action === "reject"
+              ? "Declined · nothing changed"
+              : `${({ pass: "Approved", split: "Split approved", absorb: "Price kept" } as const)[action]} · live price ${money(row.finalPrice ?? row.oldPrice)}`,
+          detail: action === "reject" ? `by ${actor}` : `was ${money(row.oldPrice)} · by ${actor}`,
+        });
+        await editCardPhoto(row.telegramMessageId, png, text);
+      } catch (e) {
+        console.warn("receipt image failed, editing text instead", e);
+        await editCard(row.telegramMessageId, text);
+      }
     }
   }
-  return res;
 }
 
 const eqSku = (sku: string) => eq(schema.products.sku, sku);
+
+/** The data the card image needs, from a pending row and its product. */
+function cardInput(
+  row: { sku: string; supplier?: string | null; oldCost: number; newCost: number; oldPrice: number; options?: unknown; quote?: string | null },
+  product: { name: string; minMarginPct: number; unitsPerMonth?: number | null },
+  market: MarketResult | null,
+): CardInput {
+  return {
+    sku: row.sku,
+    productName: product.name,
+    supplier: row.supplier ?? null,
+    oldCost: row.oldCost,
+    newCost: row.newCost,
+    oldPrice: row.oldPrice,
+    options: row.options as CardInput["options"],
+    market,
+    minMarginPct: product.minMarginPct,
+    unitsPerMonth: product.unitsPerMonth,
+    quoteVerified: !!row.quote,
+  };
+}

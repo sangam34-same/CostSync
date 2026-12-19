@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import { isOwner, unauthorized } from "@/lib/auth";
+import { isOwnerRequest, unauthorized } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { settings } from "@/lib/env";
+import { priceGuard } from "@/lib/decisions";
+import { lowestStoredPrice } from "@/lib/market";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,7 @@ const fail = (error: string, status = 400) => Response.json({ ok: false, error }
 /** Owner only: add a product, or update only the fields given for an existing one. */
 export async function POST(req: Request) {
   const raw = await req.json().catch(() => null);
-  if (!isOwner(req, raw?.ownerKey)) return Response.json({ ok: false, error: "Wrong owner key." }, { status: 401 });
+  if (!(await isOwnerRequest(req, raw?.ownerKey))) return Response.json({ ok: false, error: "Please log in with the owner account." }, { status: 401 });
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return fail(parsed.error.issues.map((i) => i.message).join("; "));
   const b = parsed.data;
@@ -60,6 +62,38 @@ export async function POST(req: Request) {
   // The form sends offerLabel "" on purpose to remove an offer.
   if (b.offerLabel !== undefined) patch.offerLabel = b.offerLabel || null;
 
+  // "610, 640, 599" -> competitor prices sent with this save, used by the check below and stored after.
+  const newCompetitorPrices = (b.competitorPrices ?? "")
+    .split(/[,;\s]+/)
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .slice(0, 10);
+
+  // Price rules, the same ones the agent uses: keep the minimum margin, and stay under the
+  // lowest competitor whenever that margin allows it. Checked whenever price, cost or margin changes.
+  if (patch.price !== undefined || patch.cost !== undefined || patch.minMarginPct !== undefined) {
+    const price = patch.price ?? existing?.price;
+    const cost = patch.cost ?? existing?.cost;
+    const minMargin = patch.minMarginPct ?? existing?.minMarginPct ?? 20;
+    if (price !== undefined && cost !== undefined) {
+      const lowest = newCompetitorPrices.length ? Math.min(...newCompetitorPrices) : await lowestStoredPrice(b.sku);
+      const g = priceGuard({ cost, vatPct: settings.vatPct(), minMarginPct: minMargin, ending: settings.priceEnding(), lowestMarket: lowest });
+      const cur = settings.currency();
+      if (price < g.floor) {
+        return fail(
+          `Price ${price.toFixed(2)} is below your ${minMargin}% minimum margin on cost ${cost.toFixed(2)}. ` +
+            `Lowest allowed price: ${cur} ${g.floor.toFixed(2)}.`,
+        );
+      }
+      if (g.canBeatMarket && g.cap != null && price > g.cap) {
+        return fail(
+          `Price ${price.toFixed(2)} is not under the lowest competitor (${cur} ${g.lowestMarket!.toFixed(2)}). ` +
+            `Choose a price from ${cur} ${g.floor.toFixed(2)} to ${cur} ${g.cap.toFixed(2)}.`,
+        );
+      }
+    }
+  }
+
   let row;
   if (existing) {
     if (Object.keys(patch).length === 0 && !b.competitorPrices) return fail("Nothing to update. Fill at least one field.");
@@ -78,13 +112,9 @@ export async function POST(req: Request) {
       .returning();
   }
 
-  // "610, 640, 599" -> stored competitor prices, used when live search has nothing.
+  // Stored competitor prices, used when live search has nothing.
   if (b.competitorPrices) {
-    const prices = b.competitorPrices
-      .split(/[,;\s]+/)
-      .map(Number)
-      .filter((n) => Number.isFinite(n) && n > 0)
-      .slice(0, 10);
+    const prices = newCompetitorPrices;
     if (prices.length) {
       await db().delete(schema.competitorPrices).where(eq(schema.competitorPrices.sku, b.sku));
       await db()

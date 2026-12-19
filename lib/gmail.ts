@@ -78,17 +78,45 @@ function walk(part: Part, out: Part[] = []): Part[] {
   return out;
 }
 
-/** True when the sender is an allow-listed address or comes from an allowed supplier domain. */
+/** SUPPLIER_ALLOWLIST=* : open demo mode, anyone may send a supplier email. */
+export const ANY_SENDER = "*";
+
+/** Words one of which must be in the subject in open demo mode, so personal mail is never read. */
+export const DEMO_SUBJECT_WORDS = ["price", "prices", "pricing", "pricelist", "quote", "quotation", "invoice", "cost", "costs", "rate", "rates", "tariff"];
+
+/** In open demo mode: at most this many emails per check, and per sender. */
+export const DEMO_MAX_PER_CHECK = 5;
+export const DEMO_MAX_PER_SENDER = 2;
+
+/** True when the sender is an allow-listed address, comes from an allowed supplier domain, or the list is "*". */
 export function isAllowedSender(address: string, allowAddresses: string[], allowDomains: string[]): boolean {
   const a = address.toLowerCase();
+  if (allowAddresses.includes(ANY_SENDER)) return a.includes("@");
   if (allowAddresses.includes(a)) return true;
   const domain = a.split("@")[1] ?? "";
   return !!domain && allowDomains.includes(domain);
 }
 
+/** True when a subject contains one of the demo words as a whole word. */
+export function isPriceSubject(subject: string): boolean {
+  const words = new Set(subject.toLowerCase().split(/[^a-z]+/));
+  return DEMO_SUBJECT_WORDS.some((w) => words.has(w));
+}
+
+/** The Gmail search for supplier emails. Null when nothing is allowed. */
+export function supplierQuery(allow: string[], domains: string[]): string | null {
+  if (allow.includes(ANY_SENDER)) {
+    // Anyone may send. Gmail narrows to mail that mentions prices anywhere (or carries a file),
+    // never our own sent mail or bulk mail; the AI then decides which are real price updates.
+    return `{${DEMO_SUBJECT_WORDS.join(" ")} has:attachment} newer_than:2d -from:me -category:promotions -category:social -category:forums`;
+  }
+  const senders = [...allow, ...domains];
+  return senders.length ? `from:(${senders.join(" OR ")}) newer_than:2d` : null;
+}
+
 /**
- * Lists emails from the last 2 days sent by SUPPLIER_ALLOWLIST addresses or by any
- * supplier email domain set on a product.
+ * Lists recent supplier emails: from SUPPLIER_ALLOWLIST addresses or product supplier domains,
+ * or, with SUPPLIER_ALLOWLIST=*, from anyone when the subject is about prices (demo mode, capped).
  */
 export async function listSupplierEmails(
   isNew: (id: string) => Promise<boolean>,
@@ -97,20 +125,28 @@ export async function listSupplierEmails(
 ): Promise<SupplierEmail[]> {
   const allow = settings.supplierAllowlist();
   const domains = [...new Set(supplierDomains.map((d) => d.toLowerCase()))];
-  if (allow.length === 0 && domains.length === 0) return [];
+  const open = allow.includes(ANY_SENDER);
+  const q = supplierQuery(allow, domains);
+  if (!q) return [];
   const token = await accessToken();
-  const q = `from:(${[...allow, ...domains].join(" OR ")}) newer_than:2d`;
   const list = await gget<{ messages?: { id: string }[] }>(token, `/messages?maxResults=${max}&q=${encodeURIComponent(q)}`);
   const emails: SupplierEmail[] = [];
+  const perSender = new Map<string, number>();
 
   for (const { id } of list.messages ?? []) {
-    if (!(await isNew(id))) continue;
-    const msg = await gget<{ payload: Part }>(token, `/messages/${id}?format=full`);
-    const headers = msg.payload.headers ?? [];
+    if (open && emails.length >= DEMO_MAX_PER_CHECK) break; // the rest wait for the next check
+    // Headers only first: the body is fetched only for mail that passes every rule.
+    const meta = await gget<{ payload: Part }>(token, `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`);
+    const headers = meta.payload.headers ?? [];
     const from = headers.find((h) => h.name.toLowerCase() === "from")?.value ?? "";
     const subject = headers.find((h) => h.name.toLowerCase() === "subject")?.value ?? "";
-    // Double-check the sender: Gmail search is fuzzy, the allow-list is not.
-    if (!isAllowedSender(senderAddress(from), allow, domains)) continue;
+    // Double-check the sender and subject: Gmail search is fuzzy, these rules are not.
+    const sender = senderAddress(from);
+    if (!isAllowedSender(sender, allow, domains)) continue;
+    if (open && (perSender.get(sender) ?? 0) >= DEMO_MAX_PER_SENDER) continue;
+    if (!(await isNew(id))) continue; // claimed only once it will really be processed
+    perSender.set(sender, (perSender.get(sender) ?? 0) + 1);
+    const msg = await gget<{ payload: Part }>(token, `/messages/${id}?format=full`);
 
     const parts = walk(msg.payload);
     const inputs: SupplierInput[] = [];

@@ -1,0 +1,35 @@
+/**
+ * Accounts (Neon Auth = managed Better Auth, stored in the neon_auth schema of our database).
+ * Customers sign up and log in from the shop; the owner is simply an account whose email is in
+ * OWNER_EMAILS and has been verified with an emailed code.
+ */
+import { createNeonAuth } from "@neon/auth/next/server";
+import { env } from "./env";
+
+export const auth = createNeonAuth({
+  baseUrl: process.env.NEON_AUTH_BASE_URL!,
+  cookies: { secret: process.env.NEON_AUTH_COOKIE_SECRET! },
+});
+
+export type CurrentUser = { id: string; name: string; email: string; emailVerified: boolean; isOwner: boolean };
+
+const ownerEmails = () =>
+  (env("OWNER_EMAILS") ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+/** The signed-in user for this request, or null. Never throws. */
+export async function currentUser(): Promise<CurrentUser | null> {
+  try {
+    const { data } = await auth.getSession();
+    const u = data?.user;
+    if (!u) return null;
+    const email = String(u.email ?? "").toLowerCase();
+    const verified = !!u.emailVerified;
+    return { id: String(u.id), name: String(u.name ?? ""), email, emailVerified: verified, isOwner: verified && ownerEmails().includes(email) };
+  } catch (e) {
+    console.warn("session lookup failed", e);
+    return null;
+  }
+}

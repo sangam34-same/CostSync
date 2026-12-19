@@ -1,9 +1,8 @@
 import { after } from "next/server";
 import { isOwnerChat, isTelegram, unauthorized } from "@/lib/auth";
 import { claimMessage } from "@/lib/processed";
-import { decide, processSupplierInput } from "@/lib/pipeline";
-import { BUTTON_CODES, answerCallback, downloadFile, sendOwner } from "@/lib/telegram";
-import { DECISION_LABEL } from "@/lib/decisions";
+import { applyDecision, processSupplierInput, refreshDecidedCard } from "@/lib/pipeline";
+import { BUTTON_CODES, answerCallback, downloadFile, money, sendOwner } from "@/lib/telegram";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +26,7 @@ type TgUpdate = {
 
 const HELP =
   "Send me a supplier price update as text, a photo of a bill, or a PDF. " +
-  "I will propose new prices and wait for you to pick Pass on, Split, Absorb or Reject.";
+  "I will propose new prices and wait for you to tap Approve, Split, Keep or Decline.";
 
 /** Telegram webhook. Answers 200 at once; the work continues in after(). */
 export async function POST(req: Request) {
@@ -58,8 +57,16 @@ async function handle(update: TgUpdate) {
     if (!m) return answerCallback(cb.id, "Unknown button.");
     const action = BUTTON_CODES[m[1] as keyof typeof BUTTON_CODES];
     const actor = cb.from.username ? `@${cb.from.username}` : cb.from.first_name ?? "owner";
-    const res = await decide(m[2], action, actor);
-    if (res.ok) return answerCallback(cb.id, action === "reject" ? "Rejected. Nothing changed." : `${DECISION_LABEL[action]}: done.`);
+    // 1) save the decision (the shop price changes), 2) answer the tap at once so Telegram shows
+    // the confirmation, 3) only then redraw the card image, which takes a few seconds.
+    const res = await applyDecision(m[2], action, actor);
+    if (res.ok) {
+      const price = res.row.finalPrice != null ? ` · ${money(res.row.finalPrice)}` : "";
+      const done = { pass: "Approved", split: "Split approved", absorb: "Price kept", reject: "Declined · nothing changed" }[action];
+      await answerCallback(cb.id, action === "reject" ? done : `✓ ${done}${price} · shop updated`);
+      await refreshDecidedCard(res, action, actor);
+      return;
+    }
     const why = res.reason === "already_decided" ? `Already ${res.status}.` : res.reason === "expired" ? "This proposal expired." : "Not found.";
     return answerCallback(cb.id, why);
   }

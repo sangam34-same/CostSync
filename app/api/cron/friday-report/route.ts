@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { isCron, isOwner, unauthorized } from "@/lib/auth";
+import { isCron, isOwnerRequest, unauthorized } from "@/lib/auth";
 import { settings } from "@/lib/env";
 import { sendOwner } from "@/lib/telegram";
 
@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 /** Weekly summary to the owner on Telegram. Scheduled by vercel.json (Vercel sends Bearer CRON_SECRET). */
 export async function GET(req: Request) {
-  if (!isCron(req) && !isOwner(req)) return unauthorized();
+  if (!isCron(req) && !(await isOwnerRequest(req))) return unauthorized();
   const res = await db().execute(sql`
     SELECT
       (SELECT count(*) FROM pending_changes WHERE created_at > now() - interval '7 days')::int                          AS proposed,

@@ -67,3 +67,19 @@ export function matchLines<P extends MatchableProduct, L extends SupplierLine>(
   }
   return { matched, unmatched };
 }
+
+/**
+ * True when a text names at least one of the shop's products, by code ("ELX-1004", "elx1004")
+ * or by full product name. Used to skip emails about prices of things the shop does not sell
+ * before any AI call is made.
+ */
+export function mentionsProduct(text: string, products: { sku: string; name: string }[]): boolean {
+  const t = ` ${normalise(text)} `;
+  return products.some((p) => {
+    const parts = normalise(p.sku).split(" ").filter(Boolean);
+    // "elx 1004" or "elx1004" as a whole code, never part of a longer one like "elx 10040"
+    if (parts.length && new RegExp(` ${parts.join(" ?")} `).test(t)) return true;
+    const name = normalise(p.name);
+    return name.length >= 6 && t.includes(` ${name} `);
+  });
+}

@@ -43,12 +43,12 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
   return res.json();
 }
 
-async function groqText(system: string, user: string): Promise<unknown> {
+async function groqText(system: string, user: string, model?: string): Promise<unknown> {
   const data = await postJson(
     GROQ_URL,
     { authorization: `Bearer ${requireEnv("GROQ_API_KEY")}` },
     {
-      model: requireEnv("TEXT_MODEL"),
+      model: model ?? requireEnv("TEXT_MODEL"),
       temperature: 0,
       response_format: { type: "json_object" },
       messages: [
@@ -104,12 +104,12 @@ async function gemini(system: string, prompt: string, file?: { base64: string; m
 const hasGroq = () => !!env("GROQ_API_KEY");
 const hasGemini = () => !!env("GEMINI_API_KEY") && !!env("BACKUP_MODEL");
 
-/** Text in, JSON out. Groq first, Gemini if Groq fails. */
-export async function jsonFromText(system: string, user: string): Promise<unknown> {
+/** Text in, JSON out. Groq first, Gemini if Groq fails. `model` picks another Groq model (own rate limit). */
+export async function jsonFromText(system: string, user: string, opts: { model?: string } = {}): Promise<unknown> {
   const errors: string[] = [];
   if (hasGroq()) {
     try {
-      return await groqText(system, user);
+      return await groqText(system, user, opts.model);
     } catch (e) {
       errors.push(String(e));
     }

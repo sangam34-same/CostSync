@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { rateLimited, tooMany } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { settings } from "@/lib/env";
 import { computeTotals, mergeLines, parseCoupons } from "@/lib/checkout";
 import { escapeHtml, sendOwner } from "@/lib/telegram";
+import { looksLikePromoCode } from "@/lib/promo";
 
 export const dynamic = "force-dynamic";
 
@@ -44,8 +45,22 @@ export async function POST(req: Request) {
 
   let couponPct: number | undefined;
   const couponCode = parsed.data.coupon.toUpperCase();
+  // A one-time offer code (XMAS-7KQ4P) is claimed in the same statement as the order below.
+  let oneTimeCode: string | null = null;
   if (couponCode) {
     couponPct = parseCoupons(settings.coupons()).get(couponCode);
+    if (!couponPct && looksLikePromoCode(couponCode)) {
+      const [pc] = await db()
+        .select({ pct: schema.promoCodes.pct, usedAt: schema.promoCodes.usedAt, expiresAt: schema.promoCodes.expiresAt })
+        .from(schema.promoCodes)
+        .where(eq(schema.promoCodes.code, couponCode));
+      if (pc?.usedAt) return fail("That code has already been used. Codes work once.");
+      if (pc && pc.expiresAt.getTime() <= Date.now()) return fail("That code has expired.");
+      if (pc) {
+        couponPct = pc.pct;
+        oneTimeCode = couponCode;
+      }
+    }
     if (!couponPct) return fail("That coupon code is not valid.");
   }
 
@@ -92,12 +107,24 @@ export async function POST(req: Request) {
       ), lns AS (
         INSERT INTO order_lines (order_id, sku, name, qty, unit_price, discount_pct)
         SELECT ${id}, sku, name, qty, price, discount_pct FROM req
+      ), pc AS (
+        -- one-time code: claimed only if still unused and not expired
+        UPDATE promo_codes SET used_at = now(), order_id = ${id}
+         WHERE code = ${oneTimeCode} AND used_at IS NULL AND expires_at > now()
+        RETURNING code
       )
-      SELECT 1 / (CASE WHEN (SELECT count(*) FROM upd) = (SELECT count(*) FROM req) THEN 1 ELSE 0 END) AS ok
+      SELECT 1 / (CASE WHEN (SELECT count(*) FROM upd) = (SELECT count(*) FROM req)
+                        AND (${oneTimeCode}::text IS NULL OR (SELECT count(*) FROM pc) = 1)
+                       THEN 1 ELSE 0 END) AS ok
     `);
   } catch (e) {
     if (String((e as { code?: string }).code ?? e).includes("22012") || String(e).includes("division by zero")) {
-      return fail("Stock or a price changed while you were ordering. Check your cart and try again.", 409);
+      return fail(
+        oneTimeCode
+          ? "Your code was just used or expired, or stock or a price changed. Check your cart and try again."
+          : "Stock or a price changed while you were ordering. Check your cart and try again.",
+        409,
+      );
     }
     throw e;
   }

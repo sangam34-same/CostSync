@@ -58,6 +58,10 @@ supplier email / Telegram / WhatsApp / pasted text
 - **Accounts (Neon Auth).** Customers sign up and log in from the shop header; every new account
   confirms its email with a 6-digit code. The **seller** is any verified account whose email is in
   `OWNER_EMAILS`; only the seller sees Owner view and the owner panel, and owner APIs check the session.
+- **Seller sign-up.** **Seller login → Seller sign up** (or `/?signup=seller`) creates a seller account and a
+  request. Nobody gets the seller portal by signing up: the owner approves or declines each request in the
+  owner panel (**Seller requests**) and is told on Telegram. `OWNER_EMAILS` accounts are always approved.
+- **Back button.** Impact, Owner panel and Privacy each have one **Back** button that returns to the previous page.
 - **Offer carousel.** A Christmas sale card plus three product posters (live photos and prices),
   sliding right to left every 5 seconds without stopping. Edit `promo` and `posters` in `public/config.js`.
 - **One-time codes.** Each visit gets its own code (for example `XMAS-7KQ4P`) from
@@ -74,6 +78,7 @@ npm run dev                     # http://localhost:3000
 npm test                        # unit tests
 npm run gmail:test              # check the Gmail connection (App Password)
 npm run gmail:watch             # local stand-in for the scheduler: checks email every 30 s
+# see TESTING.md for the test scenarios
 ```
 
 Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site as a trusted domain
@@ -90,7 +95,10 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
    ```powershell
    Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" -ContentType "application/json" -Body (@{ url = "https://YOUR-APP.vercel.app/api/telegram"; secret_token = $env:TELEGRAM_WEBHOOK_SECRET; allowed_updates = @("message","callback_query") } | ConvertTo-Json)
    ```
-5. Email checking: Vercel Hobby cron runs once a day, so use an external scheduler (cron-job.org) to
+5. Email checking: Vercel Hobby cron runs once a day (a per-minute schedule is rejected at deploy), so email is
+   checked three ways: (a) **self-driving**: the shop, Impact and owner panel call `POST /api/store/tick` every
+   30 seconds while open, a database claim lets at most one check run per 30-second window; (b) a daily
+   Vercel cron as a safety net; (c) an external scheduler (cron-job.org), recommended, to
    `POST https://YOUR-APP.vercel.app/api/cron/gmail?repeat=30` every minute with header
    `Authorization: Bearer <CRON_SECRET>`. `?repeat=30` checks again 30 seconds later, so email is read
    every 30 seconds. **Check email now** in `/owner` is the manual backup.
@@ -102,6 +110,9 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
 |---|---|---|
 | `GET /api/store/products`, `GET /api/store/history`, `POST /api/store/order`, `POST /api/store/promo-code` | anyone | rate limit; no cost, margin or supplier |
 | `GET/POST /api/auth/*`, `GET /api/me` | anyone | Neon Auth session cookie |
+| `POST /api/store/tick` | anyone | self-driving email check; one per 30 s window, returns nothing about the mailbox |
+| `POST /api/seller/apply` | signed-in, email-verified user | files a seller request; the owner decides |
+| `GET/POST /api/owner/sellers` | seller | approve, decline or remove seller access |
 | `POST /api/store/product-save`, `GET/POST /api/owner/pending`, `POST /api/owner/reset`, `POST /api/ingest/email` | seller | seller session (or `x-owner-key` for scripts) |
 | `POST /api/telegram` | Telegram | `x-telegram-bot-api-secret-token`; only `OWNER_CHAT_ID` may send files or press buttons |
 | `GET/POST /api/whatsapp` | Meta | verify token; `X-Hub-Signature-256`; sender in `WHATSAPP_ALLOWED_NUMBERS` |

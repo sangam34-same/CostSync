@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import BackButton from "../components/BackButton";
 
 type Pending = {
   id: string;
@@ -32,6 +33,7 @@ const CHOICES = [
 const DECISION_TEXT: Record<string, string> = { pass: "Passed on", split: "Split", absorb: "Absorbed" };
 type Audit = { id: number; ts: string; event: string; sku: string | null; actor: string; details: unknown };
 
+type Seller = { email: string; name: string; business: string; status: "pending" | "approved" | "declined"; requestedAt: string; decidedBy: string | null };
 type Me = { name: string; email: string; isOwner: boolean; emailVerified: boolean } | null;
 
 export default function OwnerPanel() {
@@ -40,6 +42,7 @@ export default function OwnerPanel() {
   const authed = !!me?.isOwner;
   const [pending, setPending] = useState<Pending[]>([]);
   const [recent, setRecent] = useState<Pending[]>([]);
+  const [sellers, setSellers] = useState<Seller[]>([]);
   const [audit, setAudit] = useState<Audit[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -64,6 +67,8 @@ export default function OwnerPanel() {
       setRecent(r.data.recent);
       setAudit(r.data.audit);
     }
+    const sr = await call("/api/owner/sellers");
+    if (sr.ok) setSellers(sr.data.sellers);
   }, [call]);
 
   useEffect(() => {
@@ -72,6 +77,15 @@ export default function OwnerPanel() {
       .then((d) => setMe(d.user ?? null))
       .catch(() => setMe(null));
   }, []);
+
+  // Keeps supplier email checked while the seller has this panel open (throttled on the server).
+  useEffect(() => {
+    if (!authed) return;
+    const ping = () => { if (!document.hidden) fetch("/api/store/tick", { method: "POST" }).catch(() => {}); };
+    ping();
+    const t = setInterval(ping, 30_000);
+    return () => clearInterval(t);
+  }, [authed]);
 
   useEffect(() => {
     if (!authed) return;
@@ -93,6 +107,10 @@ export default function OwnerPanel() {
     refresh();
   }
 
+  function decideSeller(email: string, action: "approve" | "decline" | "revoke", doneText: string) {
+    return act("seller-" + email, () => call("/api/owner/sellers", { method: "POST", body: JSON.stringify({ email, action }) }), () => doneText);
+  }
+
   async function logout() {
     await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
     window.location.href = "/";
@@ -101,6 +119,7 @@ export default function OwnerPanel() {
   if (!authed) {
     return (
       <div className="wrap" style={{ maxWidth: 460 }}>
+        <div className="back-row" style={{ paddingTop: 0, marginBottom: 14 }}><BackButton /></div>
         <img src="/img/gulfvolt-logo@2x.png" alt="Gulf Volt" style={{ height: 40, width: "auto", display: "block", marginBottom: 12 }} />
         <h1>Owner panel</h1>
         {me === undefined ? (
@@ -128,6 +147,7 @@ export default function OwnerPanel() {
 
   return (
     <div className="wrap">
+      <div className="back-row" style={{ paddingTop: 0, marginBottom: 14 }}><BackButton /></div>
       <header className="top">
         <img src="/img/gulfvolt-logo@2x.png" alt="Gulf Volt" style={{ height: 40, width: "auto", display: "block", marginBottom: 12 }} />
         <h1>Owner panel</h1>
@@ -210,6 +230,41 @@ export default function OwnerPanel() {
                         </button>
                       ))}
                       <button className="bad" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "reject" }) }), () => "Rejected. Nothing changed.")}>Reject</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Seller requests ({sellers.filter((x) => x.status === "pending").length} waiting)</h2>
+        <p className="muted">People who signed up as sellers. Approved sellers can open this panel, approve prices and edit products, so approve only people you trust.</p>
+        {sellers.length === 0 ? (
+          <p className="muted">No requests yet. Share <b>/?signup=seller</b> with someone who should get access.</p>
+        ) : (
+          <table>
+            <thead><tr><th>Who</th><th>Business</th><th>Asked</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {sellers.map((x) => (
+                <tr key={x.email}>
+                  <td><b>{x.name || x.email}</b><div className="muted">{x.email}</div></td>
+                  <td>{x.business || "-"}</td>
+                  <td className="muted">{new Date(x.requestedAt).toLocaleString()}</td>
+                  <td>{x.status === "pending" ? "Waiting" : x.status === "approved" ? "Approved" : "Declined"}{x.decidedBy ? <div className="muted">by {x.decidedBy}</div> : null}</td>
+                  <td>
+                    <div className="row">
+                      {x.status !== "approved" && (
+                        <button className="good" disabled={!!busy} onClick={() => decideSeller(x.email, "approve", `${x.email} can now use the seller portal.`)}>Approve</button>
+                      )}
+                      {x.status === "pending" && (
+                        <button disabled={!!busy} onClick={() => decideSeller(x.email, "decline", `${x.email} was declined.`)}>Decline</button>
+                      )}
+                      {x.status === "approved" && (
+                        <button disabled={!!busy} onClick={() => decideSeller(x.email, "revoke", `Access removed for ${x.email}.`)}>Remove access</button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -1,0 +1,31 @@
+# Testing checklist
+
+Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm run typecheck` first.
+
+## One-time setup (about 10 minutes)
+1. **Owner account.** On the shop click **Seller login → Seller sign up**, use an email listed in
+   `OWNER_EMAILS`, enter the 6-digit code from the email. You land in the owner panel.
+2. **Scheduler (optional but recommended).** cron-job.org → `POST https://costsync.vercel.app/api/cron/gmail?repeat=30`
+   every minute, header `Authorization: Bearer <CRON_SECRET>`. Without it, email is still checked every
+   30 seconds while any page (shop, Impact, owner panel) is open.
+3. **Telegram.** The bot token and chat id are set; message the bot once so it can reach you.
+
+## Scenarios
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Email your Gmail from another address, subject "New price list", lines like `- ELX-1010 Mechanical Keyboard: +4%` | Within ~30 s an image card per product on Telegram; unknown products get a "Not in your catalogue" note |
+| 2 | Email something unrelated (newsletter, lunch invite) | Nothing on Telegram (the AI gatekeeper skips it) |
+| 3 | Tap **Approve** on a card | Pop-up confirmation, the card turns into a green receipt, the shop price changes |
+| 4 | Tap **Split**, **Keep**, **Decline** on other cards | Split = halfway, Keep = price unchanged, Decline = nothing changes |
+| 5 | Tap a button on an already-decided card | "Already approved/declined" |
+| 6 | Shop: copy the offer code, add a product, check out | Code pre-filled, 10% off, order saved, stock drops, Telegram order notice |
+| 7 | Use the same code again | "That code has already been used" |
+| 8 | Customer **Sign up**, wrong code, right code, log out, log in | Clear error messages, then logged in |
+| 9 | Seller sign up with a new email | "Request received"; you get a Telegram note; approve it in the owner panel → that seller can log in |
+| 10 | Open Impact, Owner panel, Privacy | One **Back** button each; it returns to the previous page |
+| 11 | Open `/owner` logged out | Seller login prompt, no data |
+
+## Reset between rounds
+Owner panel → **Reset demo data** (or `npm run seed`). It clears proposals, orders, history, the activity
+log and offer codes, reloads the 36 products, and keeps Gmail "already handled" markers, accounts and
+seller approvals.

@@ -46,3 +46,10 @@ th { color: var(--muted); font-weight: 600; }
 .msg.ok { color: var(--good); }
 section { margin-top: 24px; }
 section h2 { font-size: 18px; margin: 0 0 10px; }
+
+/* The single "Back" button on inner pages (Impact, Owner panel, Privacy) */
+.back-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 10px; border-radius: 11px; border: 1.5px solid #0c1a2e; background: #fff; color: #0c1a2e; font: 600 14px/1 inherit; cursor: pointer; transition: background .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.back-btn:hover { background: #0c1a2e; color: #fff; }
+.back-btn:active { transform: translateY(1px); }
+.back-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(224, 165, 38, .5); }
+.back-row { padding: 16px 0 0; }

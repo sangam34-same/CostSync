@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { loadImpact, type Impact } from "@/lib/impact";
 import { formatDuration } from "@/lib/impact-math";
 import AutoRefresh from "./AutoRefresh";
+import BackButton from "../components/BackButton";
 import "./impact.css";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,9 @@ export default async function ImpactPage() {
       </header>
 
       <main>
+        <div className="im-wrap back-row">
+          <BackButton />
+        </div>
         <div className="im-wrap im-hero">
           <p className="im-eyebrow">AI pricing agent for small retailers</p>
           <h1>Supplier costs change every week. Small shops find out too late.</h1>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import BackButton from "../components/BackButton";
 
 export const metadata: Metadata = {
   title: "CostSync · Privacy policy",
@@ -11,7 +12,8 @@ export default function PrivacyPage() {
   const contact = process.env.PRIVACY_CONTACT_EMAIL;
   return (
     <main style={{ maxWidth: 760, margin: "0 auto", padding: "48px 20px 80px", lineHeight: 1.6, fontFamily: "system-ui, sans-serif", color: "#1d2433" }}>
-      <p style={{ margin: 0, fontSize: 14 }}>
+      <BackButton />
+      <p style={{ margin: "14px 0 0", fontSize: 14 }}>
         <a href="/">Gulf Volt shop</a> · <a href="/impact">About CostSync</a>
       </p>
       <h1 style={{ marginBottom: 4 }}>Privacy policy</h1>

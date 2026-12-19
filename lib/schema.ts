@@ -141,3 +141,14 @@ export const promoCodes = pgTable(
   },
   (t) => [index("promo_codes_expires_idx").on(t.expiresAt)],
 );
+
+/** Seller (staff) access requests. The owner emails in OWNER_EMAILS are always allowed; anyone else is approved here. */
+export const sellerAccess = pgTable("seller_access", {
+  email: text("email").primaryKey(),
+  name: text("name").notNull().default(""),
+  business: text("business").notNull().default(""),
+  status: text("status").notNull().default("pending"), // pending | approved | declined
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decidedBy: text("decided_by"),
+});

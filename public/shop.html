@@ -424,6 +424,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="auth-tabs" id="authTabs"><button type="button" data-tab="in" class="on">Log in</button><button type="button" data-tab="up">Sign up</button></div>
   <form class="aform" id="authForm" novalidate>
     <label id="aNameL" hidden>Full name<input id="aName" autocomplete="name" maxlength="80"></label>
+    <label id="aBizL" hidden>Business name <input id="aBiz" autocomplete="organization" maxlength="80" placeholder="Optional, e.g. Al Noor Trading"></label>
     <label>Email<input id="aEmail" type="email" autocomplete="email" required></label>
     <label>Password<input id="aPass" type="password" autocomplete="current-password" minlength="8" required></label>
     <p class="ahint" id="aPassHint" hidden>At least 8 characters.</p>
@@ -433,6 +434,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <p class="aswitch" id="toSeller">Shop owner? <button type="button" class="alink" id="goSeller">Seller login</button></p>
     <p class="aswitch" id="toCustomer" hidden>Shopping with us? <button type="button" class="alink" id="goCustomer">Customer log in</button></p>
   </form>
+  <div class="aform" id="sellerNote" hidden>
+    <p class="ahint" id="sellerNoteText"></p>
+    <div class="aerr" id="sellerNoteErr" role="alert"></div>
+    <button class="btn primary" type="button" id="sellerApply">Request seller access</button>
+    <button class="btn" type="button" id="sellerNoteClose">Close</button>
+  </div>
   <form class="aform" id="codeForm" hidden novalidate>
     <p class="ahint">We sent a 6-digit code to <b id="codeTo"></b>. Enter it to confirm your email. If it is not in your inbox within a minute, check spam.</p>
     <label>Verification code<input id="aCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
@@ -690,6 +697,9 @@ function initPromo(){
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(PROMO.code).then(done,done);else done();};
 }
 initPromo();
+/* keeps supplier email checked while the shop is open (throttled on the server) */
+function tick(){if(document.hidden)return;fetch(BASE+'/tick',{method:'POST'}).catch(function(){});}
+tick();setInterval(tick,30000);
 
 /* ---------- accounts ---------- */
 var ME; // undefined = checking, null = signed out, object = signed in
@@ -716,46 +726,72 @@ function paintAccount(){
     $('acctFull').textContent=ME.name||'';$('acctEmail').textContent=ME.email;}
   route();
 }
-function setMode(m){authMode=m;var up=m==='up',seller=m==='seller';
+function setMode(m){authMode=m;
+  var seller=(m==='seller'||m==='sellerup'),up=(m==='up'||m==='sellerup');
   $('authModal').querySelector('.box').classList.toggle('seller',seller);
-  $('sellerBadge').hidden=!seller;$('sellerHint').hidden=!seller;$('authTabs').hidden=seller;
+  $('sellerBadge').hidden=!seller;$('sellerHint').hidden=!seller;$('authTabs').hidden=false;$('sellerNote').hidden=true;
+  var tabs=$('authTabs').children;
+  tabs[0].dataset.tab=seller?'seller':'in';tabs[0].textContent=seller?'Seller log in':'Log in';
+  tabs[1].dataset.tab=seller?'sellerup':'up';tabs[1].textContent=seller?'Seller sign up':'Sign up';
+  Array.prototype.forEach.call(tabs,function(b){b.classList.toggle('on',b.dataset.tab===m);});
   $('toSeller').hidden=seller;$('toCustomer').hidden=!seller;
-  Array.prototype.forEach.call($('authTabs').children,function(b){b.classList.toggle('on',b.dataset.tab===m);});
-  $('aNameL').hidden=!up;$('aPassHint').hidden=!up;$('aPass').setAttribute('autocomplete',up?'new-password':'current-password');
-  $('aSubmit').textContent=seller?'Log in to seller portal':up?'Create account':'Log in';
-  $('authTitle').textContent=seller?'Seller login':up?'Create your account':'Welcome back';$('aErr').textContent='';}
-function openAuth(m){$('authTabs').hidden=false;setMode(m||'in');$('authForm').hidden=false;$('codeForm').hidden=true;$('authModal').classList.add('on');setTimeout(function(){(m==='up'?$('aName'):$('aEmail')).focus();},50);}
+  $('aNameL').hidden=!up;$('aBizL').hidden=m!=='sellerup';$('aPassHint').hidden=!up;
+  $('aPass').setAttribute('autocomplete',up?'new-password':'current-password');
+  $('aSubmit').textContent=m==='seller'?'Log in to seller portal':m==='sellerup'?'Request seller access':up?'Create account':'Log in';
+  $('authTitle').textContent=m==='seller'?'Seller login':m==='sellerup'?'Become a Gulf Volt seller':up?'Create your account':'Welcome back';
+  $('sellerHint').textContent=m==='sellerup'?'Create a seller account. The shop owner reviews every request before giving access to the seller portal.':'For the Gulf Volt shop owner and approved sellers: review AI price proposals, approve changes and manage products.';
+  $('aErr').textContent='';}
+function openAuth(m){setMode(m||'in');$('authForm').hidden=false;$('codeForm').hidden=true;$('sellerNote').hidden=true;$('authModal').classList.add('on');setTimeout(function(){((m==='up'||m==='sellerup')?$('aName'):$('aEmail')).focus();},50);}
 function closeAuth(){$('authModal').classList.remove('on');$('aPass').value='';$('aCode').value='';pendingPass='';}
 function showCode(email){pendingEmail=email;$('authTabs').hidden=true;$('codeTo').textContent=email;$('authForm').hidden=true;$('codeForm').hidden=false;$('cErr').textContent='';$('aCode').value='';$('authTitle').textContent='Check your email';setTimeout(function(){$('aCode').focus();},50);}
-function signedIn(){var seller=authMode==='seller';
+function signedIn(){var seller=authMode==='seller'||authMode==='sellerup';
   loadMe().then(function(){
     if(seller){
       if(ME&&ME.isOwner){closeAuth();toast('Opening the seller portal…');location.href='/owner';return;}
-      // Logged in, but this account is a customer account.
-      $('codeForm').hidden=true;$('authForm').hidden=false;setMode('seller');
-      $('aErr').textContent='This account does not have seller access. You are logged in as a customer.';return;}
+      showSellerNote();return;}
     closeAuth();toast('Welcome'+(ME&&ME.name?', '+ME.name.split(' ')[0]:'')+'!');});}
+var pendingBiz='';
+function showSellerNote(){
+  $('authForm').hidden=true;$('codeForm').hidden=true;$('authTabs').hidden=true;$('sellerNote').hidden=false;$('sellerNoteErr').textContent='';
+  var st=ME&&ME.sellerStatus;
+  if(!st&&authMode==='sellerup'){applyForSeller(pendingBiz);return;}  // just signed up as a seller: file the request now
+  paintSellerNote();}
+function applyForSeller(business){
+  fetch('/api/seller/apply',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({business:business||''})})
+    .then(function(r){return r.json().catch(function(){return {};});}).then(function(d){
+      if(d&&d.ok&&ME)ME.sellerStatus=d.status;else $('sellerNoteErr').textContent=(d&&d.error)||'Could not send the request. Try again.';
+      paintSellerNote();}).catch(function(){$('sellerNoteErr').textContent='Cannot reach the server.';paintSellerNote();});}
+function paintSellerNote(){var st=ME&&ME.sellerStatus,first=ME&&ME.name?ME.name.split(' ')[0]:'';
+  $('authTitle').textContent=st==='pending'?'Request received':st==='declined'?'Request declined':st==='approved'?'You have seller access':'Seller access';
+  $('sellerNoteText').textContent=st==='pending'?'Thanks'+(first?', '+first:'')+'! The shop owner has been notified and will review your request. Log in to the seller portal once it is approved.'
+    :st==='declined'?'The shop owner declined this seller request. Contact the shop if you think this is a mistake.'
+    :st==='approved'?'Your request was approved. Log in again to open the seller portal.'
+    :'This account is a customer account and does not have seller access yet. Request access and the shop owner will review it.';
+  $('sellerApply').hidden=!!st;}
 $('loginBtn').onclick=function(){openAuth('in');};
 $('sellerBtn').onclick=function(e){e.preventDefault();if(ME&&ME.isOwner){location.href='/owner';return;}openAuth('seller');};
 $('goSeller').onclick=function(){openAuth('seller');};
+$('sellerApply').onclick=function(){$('sellerNoteErr').textContent='';applyForSeller('');};
+$('sellerNoteClose').onclick=closeAuth;
 $('goCustomer').onclick=function(){openAuth('in');};
 $('aClose').onclick=closeAuth;
 $('authModal').addEventListener('click',function(e){if(e.target===this)closeAuth();});
 Array.prototype.forEach.call($('authTabs').children,function(b){b.onclick=function(){setMode(b.dataset.tab);};});
 $('authForm').onsubmit=function(e){e.preventDefault();
   var email=$('aEmail').value.trim().toLowerCase(),pass=$('aPass').value,name=$('aName').value.trim(),btn=$('aSubmit');
+  var signup=authMode==='up'||authMode==='sellerup';if(authMode==='sellerup')pendingBiz=$('aBiz').value.trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('aErr').textContent='Please enter a valid email address.';return;}
   if(pass.length<8){$('aErr').textContent='Password must be at least 8 characters.';return;}
-  if(authMode==='up'&&!name){$('aErr').textContent='Please enter your name.';return;}
-  btn.disabled=true;$('aErr').textContent='';var label=btn.textContent;btn.textContent=authMode==='up'?'Creating account…':'Logging in…';
-  var req=authMode==='up'?authPost('/sign-up/email',{name:name,email:email,password:pass}):authPost('/sign-in/email',{email:email,password:pass});
+  if(signup&&!name){$('aErr').textContent='Please enter your name.';return;}
+  btn.disabled=true;$('aErr').textContent='';var label=btn.textContent;btn.textContent=signup?'Creating account…':'Logging in…';
+  var req=signup?authPost('/sign-up/email',{name:name,email:email,password:pass}):authPost('/sign-in/email',{email:email,password:pass});
   var modeAtSubmit=authMode;
   req.then(function(r){btn.disabled=false;btn.textContent=label;
     var c=((r.data||{}).code||'').toUpperCase();
-    if(authMode==='up'&&r.ok){pendingPass=pass;showCode(email);return;}
+    if(signup&&r.ok){pendingPass=pass;showCode(email);return;}
     if(c==='EMAIL_NOT_VERIFIED'){pendingPass=pass;showCode(email);return;}
     if(r.ok){signedIn();return;}
-    $('aErr').textContent=authError(r,authMode==='up'?'Could not create the account.':'Could not log in.');
+    $('aErr').textContent=authError(r,signup?'Could not create the account.':'Could not log in.');
   }).catch(function(){btn.disabled=false;btn.textContent=label;$('aErr').textContent='Cannot reach the server. Check your connection.';});
 };
 $('codeForm').onsubmit=function(e){e.preventDefault();
@@ -777,6 +813,7 @@ $('cResend').onclick=function(){authPost('/email-otp/send-verification-otp',{ema
 $('acctBtn').onclick=function(e){e.stopPropagation();var m=$('acctMenu');m.hidden=!m.hidden;this.setAttribute('aria-expanded',String(!m.hidden));};
 document.addEventListener('click',function(e){if(!$('acct').contains(e.target))$('acctMenu').hidden=true;});
 $('logoutBtn').onclick=function(){authPost('/sign-out',{}).then(function(){ME=null;$('acctMenu').hidden=true;if(location.hash==='#owner')location.hash='shop';paintAccount();toast('Logged out');});};
+if(/[?&]signup=seller/.test(location.search))setTimeout(function(){if(ME&&ME.isOwner){location.href='/owner';return;}if(!ME||!ME.isOwner)openAuth('sellerup');},500);
 if(/[?&]login=/.test(location.search))setTimeout(function(){
   var seller=/[?&]login=(seller|owner)/.test(location.search);
   if(seller&&ME&&ME.isOwner){location.href='/owner';return;}

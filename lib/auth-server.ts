@@ -4,20 +4,22 @@
  * OWNER_EMAILS and has been verified with an emailed code.
  */
 import { createNeonAuth } from "@neon/auth/next/server";
-import { env } from "./env";
+import { isOwnerEmail, sellerStatus, type SellerStatus } from "./sellers";
 
 export const auth = createNeonAuth({
   baseUrl: process.env.NEON_AUTH_BASE_URL!,
   cookies: { secret: process.env.NEON_AUTH_COOKIE_SECRET! },
 });
 
-export type CurrentUser = { id: string; name: string; email: string; emailVerified: boolean; isOwner: boolean };
-
-const ownerEmails = () =>
-  (env("OWNER_EMAILS") ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  /** Seller access: a verified owner email, or a seller the owner approved. */
+  isOwner: boolean;
+  sellerStatus: SellerStatus | null;
+};
 
 /** The signed-in user for this request, or null. Never throws. */
 export async function currentUser(): Promise<CurrentUser | null> {
@@ -27,7 +29,8 @@ export async function currentUser(): Promise<CurrentUser | null> {
     if (!u) return null;
     const email = String(u.email ?? "").toLowerCase();
     const verified = !!u.emailVerified;
-    return { id: String(u.id), name: String(u.name ?? ""), email, emailVerified: verified, isOwner: verified && ownerEmails().includes(email) };
+    const status: SellerStatus | null = verified && isOwnerEmail(email) ? "approved" : await sellerStatus(email);
+    return { id: String(u.id), name: String(u.name ?? ""), email, emailVerified: verified, isOwner: verified && status === "approved", sellerStatus: status };
   } catch (e) {
     console.warn("session lookup failed", e);
     return null;

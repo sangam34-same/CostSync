@@ -1,0 +1,86 @@
+/* Owner dashboard: tabs, KPI tiles, chart, insights, product and history tables. Navy + gold, like the shop. */
+.od-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 18px 0 8px; overflow-x: auto; }
+.od-tab { border: 0; border-bottom: 3px solid transparent; background: none; border-radius: 0; padding: 11px 14px; font-weight: 600; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.od-tab:hover { color: #0c1a2e; }
+.od-tab.on { color: #0c1a2e; border-bottom-color: #e0a526; }
+.od-n { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: #e0a526; color: #0c1a2e; font-size: 12px; font-weight: 800; text-align: center; }
+
+.od-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; margin-top: 16px; }
+.od-kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.od-kpi .l { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.od-kpi .v { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.od-kpi .s { font-size: 13px; color: var(--muted); }
+.od-kpi.hero { background: linear-gradient(135deg, #0c1a2e, #14284a); border-color: #0c1a2e; color: #fff; }
+.od-kpi.hero .l, .od-kpi.hero .s { color: #b9c6dc; }
+.od-kpi.hero .v { color: #f7cf5a; }
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+
+.od-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 900px) { .od-grid { grid-template-columns: 1fr; } }
+.od-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.od-card h2 { font-size: 16px; margin: 0 0 2px; }
+.od-card .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+
+.od-bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.od-bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.od-fill { width: 100%; max-width: 38px; border-radius: 5px 5px 0 0; background: #1b3150; min-height: 2px; transition: height .4s ease; }
+.od-bar.today .od-fill { background: linear-gradient(180deg, #f7cf5a, #e0a526); }
+.od-bar.zero .od-fill { background: #dfe3ea; }
+.od-val { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
+.od-xs { display: flex; gap: 6px; margin-top: 6px; }
+.od-xs span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+.od-empty { color: var(--muted); font-size: 14px; padding: 18px 0; }
+
+.od-insights { display: grid; gap: 10px; }
+.od-ins { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid #8aa0c0; border-radius: 10px; background: #fff; text-align: left; width: 100%; font: inherit; color: var(--ink); cursor: default; }
+.od-ins.click { cursor: pointer; }
+.od-ins.click:hover { background: #f8fafc; }
+.od-ins.lv-alert { border-left-color: var(--bad); }
+.od-ins.lv-watch { border-left-color: #e0a526; }
+.od-ins.lv-good { border-left-color: var(--good); }
+.od-ins b { display: block; font-size: 14px; }
+.od-ins span { font-size: 13px; color: var(--muted); }
+.od-ico { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #8aa0c0; }
+.lv-alert .od-ico { background: var(--bad); }
+.lv-watch .od-ico { background: #e0a526; color: #0c1a2e; }
+.lv-good .od-ico { background: var(--good); }
+
+.od-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.od-stat { background: #f6f7f9; border-radius: 10px; padding: 10px 12px; }
+.od-stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.od-stat span { font-size: 12px; color: var(--muted); }
+
+.od-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: #fbf3e0; border: 1px solid #f0dcae; color: #6b4d10; font-weight: 600; }
+
+.od-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 10px; }
+.od-tools input { max-width: 280px; }
+.od-tools select { width: auto; }
+.od-wrap { overflow-x: auto; }
+.od-table th { white-space: nowrap; }
+.od-table td.num, .od-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.od-row { cursor: pointer; }
+.od-row:hover td { background: #f8fafc; }
+.od-detail td { background: #f9fafc; padding: 14px 16px; }
+.od-detail-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 20px; }
+@media (max-width: 800px) { .od-detail-grid { grid-template-columns: 1fr; } }
+.od-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
+.od-kv dt { color: var(--muted); }
+.od-kv dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.od-time { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 12px; }
+.od-time li { position: relative; font-size: 14px; }
+.od-time li::before { content: ""; position: absolute; left: -20px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: #e0a526; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.od-time .when { color: var(--muted); font-size: 12px; }
+
+.pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #eef1f5; color: #3a4658; white-space: nowrap; }
+.pill.ok { background: #e6f4ea; color: var(--good); }
+.pill.split { background: #e8f1fb; color: var(--accent); }
+.pill.keep { background: #fbf3e0; color: #8a6418; }
+.pill.no { background: #fdecea; color: var(--bad); }
+.pill.low { background: #fdecea; color: var(--bad); }
+.pill.thin { background: #fbf3e0; color: #8a6418; }
+
+.od-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.od-chip { border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 600; }
+.od-chip.on { background: #0c1a2e; border-color: #0c1a2e; color: #fff; }
+.od-sum { color: var(--muted); font-size: 14px; margin: 4px 0 0; }

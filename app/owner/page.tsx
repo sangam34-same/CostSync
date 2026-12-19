@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import BackButton from "../components/BackButton";
+import type { Dashboard } from "@/lib/owner-insights";
+import { HistoryTab, Overview, ProductsTab } from "./Dashboard";
+import "./owner.css";
 
 type Pending = {
   id: string;
@@ -26,13 +29,21 @@ type Pending = {
 };
 
 const CHOICES = [
-  { action: "pass", label: "Pass on", cls: "good" },
+  { action: "pass", label: "Approve", cls: "good" },
   { action: "split", label: "Split", cls: "primary" },
-  { action: "absorb", label: "Absorb", cls: "" },
+  { action: "absorb", label: "Keep", cls: "" },
 ] as const;
-const DECISION_TEXT: Record<string, string> = { pass: "Passed on", split: "Split", absorb: "Absorbed" };
+const TABS: [Tab, string][] = [
+  ["overview", "Overview"],
+  ["approvals", "Approvals"],
+  ["products", "Products"],
+  ["history", "History"],
+  ["team", "Team"],
+  ["tools", "Tools"],
+];
 type Audit = { id: number; ts: string; event: string; sku: string | null; actor: string; details: unknown };
 
+type Tab = "overview" | "approvals" | "products" | "history" | "team" | "tools";
 type Seller = { email: string; name: string; business: string; status: "pending" | "approved" | "declined"; requestedAt: string; decidedBy: string | null };
 type Me = { name: string; email: string; isOwner: boolean; emailVerified: boolean } | null;
 
@@ -41,7 +52,9 @@ export default function OwnerPanel() {
   const [me, setMe] = useState<Me | undefined>(undefined);
   const authed = !!me?.isOwner;
   const [pending, setPending] = useState<Pending[]>([]);
-  const [recent, setRecent] = useState<Pending[]>([]);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [dash, setDash] = useState<Dashboard | null>(null);
+  const [openSku, setOpenSku] = useState<string | null>(null);
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [audit, setAudit] = useState<Audit[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -64,9 +77,10 @@ export default function OwnerPanel() {
     const r = await call("/api/owner/pending");
     if (r.ok) {
       setPending(r.data.pending);
-      setRecent(r.data.recent);
       setAudit(r.data.audit);
     }
+    const dr = await call("/api/owner/insights");
+    if (dr.ok) setDash(dr.data as Dashboard);
     const sr = await call("/api/owner/sellers");
     if (sr.ok) setSellers(sr.data.sellers);
   }, [call]);
@@ -159,7 +173,7 @@ export default function OwnerPanel() {
         </div>
       </header>
 
-      <div className="row">
+      <div className="row" style={{ marginBottom: 4 }}>
         <button
           className="primary"
           disabled={!!busy}
@@ -167,26 +181,29 @@ export default function OwnerPanel() {
         >
           {busy === "gmail" ? "Checking…" : "Check email now"}
         </button>
-        <button
-          disabled={!!busy}
-          onClick={() => act("sample", () => call("/api/ingest/email", { method: "POST", body: JSON.stringify({ sample: true }) }), (d) => `Sample email: ${(d.proposals as unknown[])?.length ?? 0} proposal(s), ${(d.unmatched as unknown[])?.length ?? 0} unmatched.`)}
-        >
-          {busy === "sample" ? "Reading…" : "Run sample supplier email"}
-        </button>
-        <button
-          className="bad"
-          disabled={!!busy}
-          onClick={() => {
-            if (confirm("Reset demo data? Products, proposals, history and orders are replaced with the sample set.")) {
-              act("reset", () => call("/api/owner/reset", { method: "POST" }), (d) => `Demo reset: ${d.products} products loaded.`);
-            }
-          }}
-        >
-          Reset demo data
-        </button>
+        <span className="muted">Supplier email is also checked automatically every 30 seconds while this page is open.</span>
       </div>
       {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
 
+      <nav className="od-tabs" role="tablist" aria-label="Owner panel sections">
+        {TABS.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={`od-tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
+            {label}
+            {id === "approvals" && pending.length > 0 && <span className="od-n">{pending.length}</span>}
+            {id === "team" && sellers.some((x) => x.status === "pending") && <span className="od-n">{sellers.filter((x) => x.status === "pending").length}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "overview" &&
+        (dash ? (
+          <Overview d={dash} onApprovals={() => setTab("approvals")} onProduct={(sku) => { setOpenSku(sku); setTab("products"); }} />
+        ) : (
+          <div className="muted">Loading your numbers…</div>
+        ))}
+
+      {tab === "approvals" && (
+        <>
       <section>
         <h2>Waiting for approval ({pending.length})</h2>
         {pending.length === 0 ? (
@@ -229,7 +246,7 @@ export default function OwnerPanel() {
                           {c.label}
                         </button>
                       ))}
-                      <button className="bad" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "reject" }) }), () => "Rejected. Nothing changed.")}>Reject</button>
+                      <button className="bad" disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: "reject" }) }), () => "Declined. Nothing changed.")}>Decline</button>
                     </div>
                   </td>
                 </tr>
@@ -239,6 +256,44 @@ export default function OwnerPanel() {
         )}
       </section>
 
+
+        </>
+      )}
+
+      {tab === "products" && dash && (
+        <ProductsTab d={dash} open={openSku} setOpen={setOpenSku}>
+          <section className="card">
+            <h2>Add or update a product</h2>
+            <ProductForm onSave={(body) => act("save", () => call("/api/store/product-save", { method: "POST", body: JSON.stringify(body) }), () => "Product saved. It shows in the shop within 20 seconds.")} />
+          </section>
+        </ProductsTab>
+      )}
+
+      {tab === "history" && dash && (
+        <HistoryTab d={dash}>
+      <section>
+        <h2>Audit log</h2>
+        <table>
+          <thead><tr><th>When</th><th>Event</th><th>SKU</th><th>By</th><th>Details</th></tr></thead>
+          <tbody>
+            {audit.map((a) => (
+              <tr key={a.id}>
+                <td className="muted">{new Date(a.ts).toLocaleString()}</td>
+                <td>{a.event}</td>
+                <td>{a.sku ?? ""}</td>
+                <td>{a.actor}</td>
+                <td className="muted" style={{ fontSize: 12, wordBreak: "break-word" }}>{a.details ? JSON.stringify(a.details) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+        </HistoryTab>
+      )}
+
+      {tab === "team" && (
+        <>
       <section className="card">
         <h2>Seller requests ({sellers.filter((x) => x.status === "pending").length} waiting)</h2>
         <p className="muted">People who signed up as sellers. Approved sellers can open this panel, approve prices and edit products, so approve only people you trust.</p>
@@ -274,51 +329,17 @@ export default function OwnerPanel() {
         )}
       </section>
 
-      <div className="cols">
-        <section className="card">
-          <h2>Add or update a product</h2>
-          <ProductForm onSave={(body) => act("save", () => call("/api/store/product-save", { method: "POST", body: JSON.stringify(body) }), () => "Product saved. It shows in the shop within 20 seconds.")} />
-        </section>
+
+        </>
+      )}
+
+      {tab === "tools" && (
         <section className="card">
           <h2>Paste a supplier email</h2>
+          <p className="muted">Paste any supplier message to see the agent turn it into price proposals on Telegram. Nothing changes in the shop until you approve.</p>
           <PasteForm onSend={(text) => act("paste", () => call("/api/ingest/email", { method: "POST", body: JSON.stringify({ text }) }), (d) => `${(d.proposals as unknown[])?.length ?? 0} proposal(s) sent to Telegram.`)} busy={!!busy} />
         </section>
-      </div>
-
-      <section>
-        <h2>Recent proposals</h2>
-        <table>
-          <thead><tr><th>When</th><th>SKU</th><th>Price</th><th>Status</th></tr></thead>
-          <tbody>
-            {recent.map((r) => (
-              <tr key={r.id}>
-                <td className="muted">{new Date(r.createdAt).toLocaleString()}</td>
-                <td>{r.sku}</td>
-                <td>{r.oldPrice.toFixed(2)} → {(r.finalPrice ?? r.proposedPrice).toFixed(2)}</td>
-                <td>{r.decision ? DECISION_TEXT[r.decision] : r.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section>
-        <h2>Audit log</h2>
-        <table>
-          <thead><tr><th>When</th><th>Event</th><th>SKU</th><th>By</th><th>Details</th></tr></thead>
-          <tbody>
-            {audit.map((a) => (
-              <tr key={a.id}>
-                <td className="muted">{new Date(a.ts).toLocaleString()}</td>
-                <td>{a.event}</td>
-                <td>{a.sku ?? ""}</td>
-                <td>{a.actor}</td>
-                <td className="muted" style={{ fontSize: 12, wordBreak: "break-word" }}>{a.details ? JSON.stringify(a.details) : ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      )}
     </div>
   );
 }
@@ -353,8 +374,8 @@ function PasteForm({ onSend, busy }: { onSend: (text: string) => void; busy: boo
   const [text, setText] = useState("");
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSend(text); }}>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the supplier's message here. Leave empty to use the sample email." />
-      <div style={{ marginTop: 12 }}><button className="primary" disabled={busy}>Read and propose prices</button></div>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the supplier's message here, for example: ELX-1010 Mechanical Keyboard: +4%" required />
+      <div style={{ marginTop: 12 }}><button className="primary" disabled={busy || text.trim().length < 10}>Read and propose prices</button></div>
     </form>
   );
 }

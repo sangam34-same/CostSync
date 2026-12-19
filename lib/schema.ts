@@ -103,6 +103,8 @@ export const orderLines = pgTable("order_lines", {
   qty: integer("qty").notNull(),
   unitPrice: doublePrecision("unit_price").notNull(),
   discountPct: doublePrecision("discount_pct").notNull().default(0),
+  /** What the item cost the shop when it was sold (excl. VAT). Null on orders placed before this was recorded. */
+  unitCost: doublePrecision("unit_cost"),
 });
 
 export const auditLog = pgTable("audit_log", {

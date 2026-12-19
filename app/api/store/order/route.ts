@@ -66,7 +66,7 @@ export async function POST(req: Request) {
 
   // Prices come from the database, never from the browser.
   const rows = await db()
-    .select({ sku: schema.products.sku, name: schema.products.name, price: schema.products.price, stock: schema.products.stock })
+    .select({ sku: schema.products.sku, name: schema.products.name, price: schema.products.price, stock: schema.products.stock, cost: schema.products.cost })
     .from(schema.products)
     .where(inArray(schema.products.sku, lines.map((l) => l.sku)));
   const bySku = new Map(rows.map((r) => [r.sku, r]));
@@ -85,7 +85,7 @@ export async function POST(req: Request) {
     { couponPct, freeDeliveryOver: settings.freeDeliveryOver(), deliveryFee: settings.deliveryFee() },
   );
   const id = "GV-" + Date.now().toString(36).toUpperCase().slice(-5) + randomBytes(2).toString("hex").toUpperCase();
-  const linesJson = JSON.stringify(totals.lines.map((l) => ({ sku: l.sku, name: l.name, qty: l.qty, price: l.unitPrice, discount_pct: l.discountPct })));
+  const linesJson = JSON.stringify(totals.lines.map((l) => ({ sku: l.sku, name: l.name, qty: l.qty, price: l.unitPrice, discount_pct: l.discountPct, cost: bySku.get(l.sku)!.cost })));
 
   // One statement: take stock for every line only if stock and price are unchanged, then save the
   // order and its lines. If any line fails, the last SELECT divides by zero, which aborts the whole
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
   try {
     await db().execute(sql`
       WITH req AS (
-        SELECT * FROM jsonb_to_recordset(${linesJson}::jsonb) AS r(sku text, name text, qty int, price float8, discount_pct float8)
+        SELECT * FROM jsonb_to_recordset(${linesJson}::jsonb) AS r(sku text, name text, qty int, price float8, discount_pct float8, cost float8)
       ), upd AS (
         UPDATE products p SET stock = p.stock - req.qty, updated_at = now()
           FROM req
@@ -105,8 +105,8 @@ export async function POST(req: Request) {
                 ${couponCode || null}, ${totals.sub}, ${totals.discount}, ${totals.coupon}, ${totals.ship}, ${totals.total})
         RETURNING id
       ), lns AS (
-        INSERT INTO order_lines (order_id, sku, name, qty, unit_price, discount_pct)
-        SELECT ${id}, sku, name, qty, price, discount_pct FROM req
+        INSERT INTO order_lines (order_id, sku, name, qty, unit_price, discount_pct, unit_cost)
+        SELECT ${id}, sku, name, qty, price, discount_pct, cost FROM req
       ), pc AS (
         -- one-time code: claimed only if still unused and not expired
         UPDATE promo_codes SET used_at = now(), order_id = ${id}

@@ -53,3 +53,9 @@ section h2 { font-size: 18px; margin: 0 0 10px; }
 .back-btn:active { transform: translateY(1px); }
 .back-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(224, 165, 38, .5); }
 .back-row { padding: 16px 0 0; }
+
+@media (max-width: 640px) {
+  header.top { flex-wrap: wrap; align-items: flex-start; }
+  header.top .row { width: 100%; }
+  header.top .row .muted { overflow-wrap: anywhere; }
+}

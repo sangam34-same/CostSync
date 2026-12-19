@@ -24,8 +24,9 @@ Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm r
 | 9 | Seller sign up with a new email | "Request received"; you get a Telegram note; approve it in the owner panel → that seller can log in |
 | 10 | Open Impact, Owner panel, Privacy | One **Back** button each; it returns to the previous page |
 | 11 | Open `/owner` logged out | Seller login prompt, no data |
+| 12 | Owner panel → Overview after an order | Today / 7-day / overall profit, chart bar for today, insights; Products tab → click a row for its history; History tab lists each decision |
 
 ## Reset between rounds
-Owner panel → **Reset demo data** (or `npm run seed`). It clears proposals, orders, history, the activity
+`npm run seed` (or `POST /api/owner/reset` with the owner key; the owner-panel button was removed). It clears proposals, orders, history, the activity
 log and offer codes, reloads the 36 products, and keeps Gmail "already handled" markers, accounts and
 seller approvals.

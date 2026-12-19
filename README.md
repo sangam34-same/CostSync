@@ -52,7 +52,7 @@ supplier email / Telegram / WhatsApp / pasted text
 | `/` | Gulf Volt shop (`public/shop.html`): offer carousel, live prices, cart and checkout |
 | `/?login=seller` | Seller login (opens straight into the owner panel) |
 | `/owner` | Seller dashboard with tabs: **Overview** (profit today / 7 days / overall, 14-day chart, insights, agent stats), **Approvals**, **Products** (margin, stock, sales and a price/cost history per product), **History** (every decision with before/after and monthly profit effect, plus the audit log), **Team** (seller requests), **Tools** (paste a supplier email) |
-| `/impact` | For mentors and judges: the problem, how the agent works, live impact numbers |
+| `/impact` | For mentors and judges: the problem, how the agent works, live impact numbers. Not linked from the customer shop; the seller menu links to it, and the direct address works for anyone |
 | `/privacy` | Privacy policy (Gmail read-only, which services see data) |
 
 - **Accounts (Neon Auth).** Customers sign up and log in from the shop header; every new account

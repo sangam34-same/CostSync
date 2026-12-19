@@ -263,7 +263,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="search"><label for="q" style="position:absolute;left:-9999px">Search products</label><input id="q" type="search" placeholder="Search products" autocomplete="off"></div>
     <nav class="nav">
       <span class="live" id="live"><span class="dot"></span><span id="liveTxt">Connecting</span></span>
-      <a class="hbtn soft" href="/impact" title="Impact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V8M17 16v-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="lbl-opt">Impact</span></a>
       <a class="hbtn tint-gold" href="#owner" id="navOwner" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.6-3.4 8.4-8 9-4.6-.6-8-4.4-8-9V6l8-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Owner view</span></a>
       <a class="hbtn gold" id="sellerBtn" href="/?login=seller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9 5 4h14l1.5 5M3.5 9v11h17V9M3.5 9h17M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Seller login</span></a>
       <button class="hbtn outline" id="loginBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Log in</span></button>
@@ -272,6 +271,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <div class="acct-menu" id="acctMenu" hidden>
           <div class="who"><b id="acctFull"></b><span id="acctEmail"></span></div>
           <a href="/owner" id="acctPanel" hidden>Owner panel</a>
+          <a href="/impact" id="acctImpact" hidden>Impact report</a>
           <button type="button" id="logoutBtn">Log out</button>
         </div>
       </div>
@@ -720,7 +720,7 @@ function authError(r,fallback){var d=r.data||{};var c=(d.code||'').toUpperCase()
 function loadMe(){return fetch('/api/me',{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){ME=d.user||null;}).catch(function(){ME=null;}).then(paintAccount);}
 function paintAccount(){
   var signed=!!ME; $('loginBtn').hidden=signed; $('acct').hidden=!signed; $('sellerBtn').hidden=signed;
-  var owner=!!(ME&&ME.isOwner); $('navOwner').hidden=!owner; $('acctPanel').hidden=!owner;
+  var owner=!!(ME&&ME.isOwner); $('navOwner').hidden=!owner; $('acctPanel').hidden=!owner;$('acctImpact').hidden=!owner;
   if(signed){var first=(ME.name||ME.email).split(' ')[0];$('acctName').innerHTML='';$('acctName').appendChild(document.createTextNode(first));
     if(owner){var t=document.createElement('span');t.className='tag-owner';t.textContent='Owner';$('acctName').appendChild(t);}
     $('acctFull').textContent=ME.name||'';$('acctEmail').textContent=ME.email;}

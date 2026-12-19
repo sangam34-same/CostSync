@@ -334,6 +334,20 @@ export default function OwnerPanel() {
       )}
 
       {tab === "tools" && (
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Daily summary on Telegram</h2>
+          <p className="muted">Every evening (about 18:00 Dubai time) you get one message with today&apos;s profit, orders, proposals waiting, low stock and the best seller.</p>
+          <button
+            className="primary"
+            disabled={!!busy}
+            onClick={() => act("summary", () => call("/api/cron/daily-summary?force=1", { method: "POST" }), (d) => (d.sent ? "Summary sent. Check Telegram." : "Nothing was sent."))}
+          >
+            {busy === "summary" ? "Sending…" : "Send summary now"}
+          </button>
+        </section>
+      )}
+
+      {tab === "tools" && (
         <section className="card">
           <h2>Paste a supplier email</h2>
           <p className="muted">Paste any supplier message to see the agent turn it into price proposals on Telegram. Nothing changes in the shop until you approve.</p>

@@ -28,8 +28,8 @@ export async function GET(req: Request) {
   const text = [
     "<b>📊 CostSync weekly report</b>",
     `Price proposals: ${r.proposed}`,
-    `Passed on ${r.passed} · Split ${r.split} · Absorbed ${r.absorbed}`,
-    `Rejected ${r.rejected} · Expired ${r.expired}`,
+    `Approved ${r.passed} · Split ${r.split} · Kept ${r.absorbed}`,
+    `Declined ${r.rejected} · Expired ${r.expired}`,
     `Still waiting for you: ${r.waiting}`,
     `Orders: ${r.orders} · Revenue: ${c} ${Number(r.revenue).toFixed(2)}`,
     `Products with 5 or fewer in stock: ${r.low_stock}`,

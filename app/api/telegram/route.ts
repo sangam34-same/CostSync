@@ -110,6 +110,13 @@ async function handle(update: TgUpdate) {
     await sendOwner(HELP);
     return;
   }
+  // Slash commands are never supplier messages. /join is for judges, not for the owner chat.
+  if (text.startsWith("/")) {
+    await sendOwner(/^\/(join|leave)/i.test(text)
+      ? "You are the shop owner, so you already have full access. /join is for judges: they send it from their own Telegram account."
+      : "I do not know that command. Send a supplier price update as text, a photo or a PDF.");
+    return;
+  }
   await processSupplierInput({ kind: "text", text }, "Telegram text");
 }
 

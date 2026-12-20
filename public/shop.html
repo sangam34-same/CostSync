@@ -534,7 +534,15 @@ $('openCart').onclick=function(){openCart(true);};$('closeCart').onclick=functio
 $('scrim').onclick=function(){openCart(false);};
 function closeModal(){$('modal').classList.remove('on');}
 
+var wantCheckout=false;
 $('checkout').onclick=function(){
+  // Ordering needs an account: ask shoppers to log in (or sign up), then continue to checkout.
+  var go=function(){
+    if(!ME){wantCheckout=true;toast('Please log in or sign up to place your order.');openAuth('in');$('aErr').textContent='Log in or create an account to place your order. Your cart is saved.';return;}
+    openCheckout();};
+  if(ME===undefined)loadMe().then(go);else go();
+};
+function openCheckout(){
   var m=$('modal');m.classList.add('on');
   $('mbody').innerHTML='<form id="oform" style="display:grid;gap:10px" novalidate>'+
    '<label>Full name<input id="fn" autocomplete="name"></label>'+
@@ -547,9 +555,9 @@ $('checkout').onclick=function(){
    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="mc">Cancel</button><button class="btn primary" type="submit" id="mp">Place order</button></div></form>';
   $('mc').onclick=closeModal;
   $('oform').onsubmit=function(ev){ev.preventDefault();placeOrder();};
-  if(ME){$('fn').value=ME.name||'';$('fe').value=ME.email||'';}
+  if(ME){$('fn').value=ME.name||'';$('fe').value=ME.email||'';$('fe').readOnly=true;}
   try{var sc=localStorage.getItem('gv2-coupon');if(sc&&promoActive())$('fc').value=sc;}catch(x){}
-};
+}
 function placeOrder(){
   var btn=$('mp');btn.disabled=true;btn.textContent='Placing order';$('ferr').textContent='';
   var body={customer:{name:$('fn').value,email:$('fe').value,phone:$('fp').value,address:$('fa').value},
@@ -749,6 +757,7 @@ function signedIn(){var seller=authMode==='seller'||authMode==='sellerup';
     // The seller account always lands on its dashboard, whichever tab was used to log in.
     if(ME&&ME.isOwner){closeAuth();toast('Opening your dashboard…');location.replace('/owner');return;}
     if(seller){showSellerNote();return;}
+    if(wantCheckout){wantCheckout=false;closeAuth();openCheckout();return;}
     closeAuth();toast('Welcome'+(ME&&ME.name?', '+ME.name.split(' ')[0]:'')+'!');});}
 var pendingBiz='';
 function showSellerNote(){

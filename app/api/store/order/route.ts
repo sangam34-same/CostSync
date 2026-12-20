@@ -8,6 +8,7 @@ import { settings } from "@/lib/env";
 import { computeTotals, mergeLines, parseCoupons } from "@/lib/checkout";
 import { escapeHtml, sendOwner } from "@/lib/telegram";
 import { looksLikePromoCode } from "@/lib/promo";
+import { currentUser } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +39,13 @@ const fail = (error: string, status = 400) => Response.json({ ok: false, error }
 
 export async function POST(req: Request) {
   if (rateLimited(req, 10)) return tooMany();
+  // Orders need a signed-in (email-verified) account. The order is tied to that account's email.
+  const user = await currentUser();
+  if (!user) return fail("Please log in or sign up to place an order.", 401);
   const parsed = Order.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid order");
-  const { customer, payment } = parsed.data;
+  const { payment } = parsed.data;
+  const customer = { ...parsed.data.customer, email: user.email };
   const lines = mergeLines(parsed.data.lines);
 
   let couponPct: number | undefined;

@@ -146,4 +146,4 @@ tests/             unit tests for the pure functions
 
 ## Demo judges on Telegram
 
-Set `JUDGE_JOIN_CODE`. A judge opens the bot and sends `/join <code>`; from then on they receive every approval card and can tap Approve / Split / Keep / Decline, or send one supplier text a minute. Their decisions change the demo shop and are logged as `judge @name`. The owner sees the code and the list in Owner panel → Tools and can remove judges (or all of them) there. Leave the code empty to switch it off.
+Set `JUDGE_JOIN_CODE`. A judge opens the bot and sends `/join <code>`; from then on they receive every approval card and can tap Approve / Split / Keep / Decline, or send supplier texts, photos and PDFs like the owner (notices with customer details, the daily summary and the owner panel stay owner-only). Their decisions change the demo shop and are logged as `judge @name`. The owner sees the code and the list in Owner panel → Tools and can remove judges (or all of them) there. Leave the code empty to switch it off.

@@ -81,10 +81,15 @@ async function handle(update: TgUpdate) {
   // The owner chat feeds the pipeline; everyone else can only join as a demo judge.
   if (!isOwnerChat(msg.chat.id)) return handleGuest(msg);
 
+  return feedPipeline(msg, msg.chat.id);
+}
+
+/** Text, photo or PDF from the owner or a judge goes to the pipeline; replies go to that chat. */
+async function feedPipeline(msg: TgMessage, chat: number) {
   if (msg.photo?.length) {
     const largest = [...msg.photo].sort((a, b) => (b.file_size ?? b.width) - (a.file_size ?? a.width))[0];
     const { base64 } = await downloadFile(largest.file_id);
-    await sendOwner("📷 Reading the bill photo…");
+    await sendOwner("📷 Reading the bill photo…", {}, chat);
     await processSupplierInput({ kind: "image", base64, mime: "image/jpeg" }, "Telegram photo");
     return;
   }
@@ -94,35 +99,35 @@ async function handle(update: TgUpdate) {
     const name = (msg.document.file_name ?? "").toLowerCase();
     if (mime === "application/pdf" || name.endsWith(".pdf")) {
       const { base64 } = await downloadFile(msg.document.file_id);
-      await sendOwner("📄 Reading the PDF…");
+      await sendOwner("📄 Reading the PDF…", {}, chat);
       await processSupplierInput({ kind: "pdf", base64 }, "Telegram PDF");
     } else if (mime.startsWith("image/")) {
       const { base64 } = await downloadFile(msg.document.file_id);
       await processSupplierInput({ kind: "image", base64, mime }, "Telegram image file");
     } else {
-      await sendOwner("I can read text, photos and PDFs. That file type is not supported.");
+      await sendOwner("I can read text, photos and PDFs. That file type is not supported.", {}, chat);
     }
     return;
   }
 
   const text = (msg.text ?? "").trim();
   if (!text || text.startsWith("/start") || text.startsWith("/help")) {
-    await sendOwner(HELP);
+    await sendOwner(HELP, {}, chat);
     return;
   }
   // Slash commands are never supplier messages. /join is for judges, not for the owner chat.
   if (text.startsWith("/")) {
     await sendOwner(/^\/(join|leave)/i.test(text)
       ? "You are the shop owner, so you already have full access. /join is for judges: they send it from their own Telegram account."
-      : "I do not know that command. Send a supplier price update as text, a photo or a PDF.");
+      : "I do not know that command. Send a supplier price update as text, a photo or a PDF.", {}, chat);
     return;
   }
   await processSupplierInput({ kind: "text", text }, "Telegram text");
 }
 
 const JUDGE_HELP =
-  "You are a demo judge. Approval cards arrive here as supplier prices change, tap Approve, Split, Keep or Decline. " +
-  "You can also paste a supplier price update as text (for example: <i>Wireless Headphones now costs 55 each</i>) to see the agent propose prices. " +
+  "You have the same powers as the shop owner here. Approval cards arrive as supplier prices change: tap Approve, Split, Keep or Decline. " +
+  "You can also send a supplier price update as text (for example: <i>Wireless Headphones now costs 55 each</i>), a photo of a bill or a PDF. " +
   "Send /leave to stop.";
 
 const minuteBucket = () => String(Math.floor(Date.now() / 60_000));
@@ -154,9 +159,7 @@ async function handleGuest(msg: TgMessage) {
   }
   if (!(await isJudgeChat(chat))) return void (await reply("This is the Gulf Volt pricing agent. If you are a demo judge, send: /join CODE"));
 
-  if (!text || text.startsWith("/")) return void (await reply(JUDGE_HELP));
-  if (!(await claimMessage("judge-send", `${chat}:${minuteBucket()}`))) return void (await reply("One message a minute, please. Try again shortly."));
-  await reply("📨 Reading your message. A card will arrive in a moment.");
+  if (text.startsWith("/")) return void (await reply(JUDGE_HELP));
   await audit("judge_message", name, { chat_id: chat });
-  await processSupplierInput({ kind: "text", text }, `Telegram text (${name})`);
+  await feedPipeline(msg, chat);
 }

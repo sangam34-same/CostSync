@@ -24,6 +24,7 @@ Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm r
 | 9 | Seller sign up with a new email | "Request received"; you get a Telegram note; approve it in the owner panel → that seller can log in |
 | 10 | Open Impact, Owner panel, Privacy | One **Back** button each; it returns to the previous page |
 | 11 | Open `/owner` logged out | Seller login prompt, no data |
+| 13 | Second Telegram account sends `/join CODE` to the bot (code is in Owner panel → Tools) | "You are in"; owner gets a "joined as demo judge" note. Send a supplier text from either account: both get the card, either can tap Approve; both cards turn into the receipt |
 | 12 | Owner panel → Overview after an order | Today / 7-day / overall profit, chart bar for today, insights; Products tab → click a row for its history; History tab lists each decision |
 
 ## Reset between rounds

@@ -5,6 +5,7 @@ import { db, schema } from "./db";
 import { audit } from "./audit";
 import { settings } from "./env";
 import { editCard, escapeHtml } from "./telegram";
+import { editCopies } from "./judges";
 import type { PendingChange } from "./schema";
 import { isDecision, type Decision } from "./decisions";
 
@@ -22,6 +23,7 @@ async function supersede(sku: string) {
     .returning();
   for (const row of old) {
     if (row.telegramMessageId) await editCard(row.telegramMessageId, `⏱ Replaced by a newer cost for ${escapeHtml(sku)}.`);
+    await editCopies(row.id, `⏱ Replaced by a newer cost for ${escapeHtml(sku)}.`);
     await audit("pending_superseded", "system", { pending_id: row.id }, sku);
   }
 }
@@ -132,6 +134,7 @@ export async function expireOld(): Promise<number> {
     if (row.telegramMessageId) {
       await editCard(row.telegramMessageId, `⏱ Expired: proposal for ${escapeHtml(row.sku)} was not decided within ${settings.pendingExpiryHours()} hours. Nothing changed.`);
     }
+    await editCopies(row.id, `⏱ Expired: proposal for ${escapeHtml(row.sku)} was not decided in time. Nothing changed.`);
     await audit("pending_expired", "system", { pending_id: row.id }, row.sku);
   }
   return rows.length;

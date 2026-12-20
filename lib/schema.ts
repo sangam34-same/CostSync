@@ -154,3 +154,21 @@ export const sellerAccess = pgTable("seller_access", {
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   decidedBy: text("decided_by"),
 });
+
+/** Demo judges who joined the Telegram bot with the join code. They get the approval cards and may decide. */
+export const demoJudges = pgTable("demo_judges", {
+  chatId: bigint("chat_id", { mode: "number" }).primaryKey(),
+  name: text("name").notNull().default(""),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The copy of an approval card sent to one judge chat, so it can be redrawn when someone decides. */
+export const cardCopies = pgTable(
+  "card_copies",
+  {
+    pendingId: text("pending_id").notNull(),
+    chatId: bigint("chat_id", { mode: "number" }).notNull(),
+    messageId: bigint("message_id", { mode: "number" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pendingId, t.chatId] })],
+);

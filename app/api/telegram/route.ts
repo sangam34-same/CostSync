@@ -4,6 +4,8 @@ import { claimMessage } from "@/lib/processed";
 import { applyDecision, processSupplierInput, refreshDecidedCard } from "@/lib/pipeline";
 import { BUTTON_CODES, answerCallback, downloadFile, money, sendOwner } from "@/lib/telegram";
 import { audit } from "@/lib/audit";
+import { addJudge, codeMatches, isJudgeChat, joinCode, removeJudge } from "@/lib/judges";
+import { escapeHtml } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -11,7 +13,7 @@ export const maxDuration = 60;
 type TgUser = { id: number; username?: string; first_name?: string };
 type TgMessage = {
   message_id: number;
-  chat: { id: number };
+  chat: { id: number; type?: string };
   from?: TgUser;
   text?: string;
   caption?: string;
@@ -49,14 +51,17 @@ export async function POST(req: Request) {
 async function handle(update: TgUpdate) {
   const cb = update.callback_query;
   if (cb) {
-    if (!isOwnerChat(cb.message?.chat.id)) {
-      await answerCallback(cb.id, "Only the shop owner can decide.");
+    const chat = cb.message?.chat.id;
+    const judge = !isOwnerChat(chat) && (await isJudgeChat(chat));
+    if (!isOwnerChat(chat) && !judge) {
+      await answerCallback(cb.id, "Only the shop owner or a demo judge can decide.");
       return;
     }
     const m = cb.data?.match(/^(pa|ap|sp|ab|rj):([A-Za-z0-9_-]{4,32})$/);
     if (!m) return answerCallback(cb.id, "Unknown button.");
     const action = BUTTON_CODES[m[1] as keyof typeof BUTTON_CODES];
-    const actor = cb.from.username ? `@${cb.from.username}` : cb.from.first_name ?? "owner";
+    const who = cb.from.username ? `@${cb.from.username}` : cb.from.first_name ?? (judge ? "judge" : "owner");
+    const actor = judge ? `judge ${who}` : who;
     // 1) save the decision (the shop price changes), 2) answer the tap at once so Telegram shows
     // the confirmation, 3) only then redraw the card image, which takes a few seconds.
     const res = await applyDecision(m[2], action, actor);
@@ -73,8 +78,8 @@ async function handle(update: TgUpdate) {
 
   const msg = update.message;
   if (!msg) return;
-  // Only the owner chat may feed the pipeline.
-  if (!isOwnerChat(msg.chat.id)) return;
+  // The owner chat feeds the pipeline; everyone else can only join as a demo judge.
+  if (!isOwnerChat(msg.chat.id)) return handleGuest(msg);
 
   if (msg.photo?.length) {
     const largest = [...msg.photo].sort((a, b) => (b.file_size ?? b.width) - (a.file_size ?? a.width))[0];
@@ -106,4 +111,45 @@ async function handle(update: TgUpdate) {
     return;
   }
   await processSupplierInput({ kind: "text", text }, "Telegram text");
+}
+
+const JUDGE_HELP =
+  "You are a demo judge. Approval cards arrive here as supplier prices change, tap Approve, Split, Keep or Decline. " +
+  "You can also paste a supplier price update as text (for example: <i>Wireless Headphones now costs 55 each</i>) to see the agent propose prices. " +
+  "Send /leave to stop.";
+
+const minuteBucket = () => String(Math.floor(Date.now() / 60_000));
+
+/** Messages from anyone but the owner: /join CODE, /leave, and (for judges) a supplier text. */
+async function handleGuest(msg: TgMessage) {
+  if (msg.chat.type && msg.chat.type !== "private") return;
+  const chat = msg.chat.id;
+  const text = (msg.text ?? "").trim();
+  const name = msg.from?.username ? `@${msg.from.username}` : msg.from?.first_name ?? "judge";
+  const reply = (t: string) => sendOwner(t, {}, chat);
+
+  if (/^\/join(@\w+)?(\s|$)/i.test(text)) {
+    if (!(await claimMessage("join-try", `${chat}:${minuteBucket()}`))) return void (await reply("Please wait a minute before trying again."));
+    if (!joinCode()) return void (await reply("Judge access is not switched on."));
+    const code = text.replace(/^\/join(@\w+)?\s*/i, "");
+    if (!codeMatches(code)) return void (await reply("That code is not right. Check it and send: /join CODE"));
+    const r = await addJudge(chat, name);
+    if (r === "full") return void (await reply("Sorry, the demo is full."));
+    if (r === "added") {
+      await audit("judge_joined", name, { chat_id: chat });
+      await sendOwner(`🧑‍⚖️ ${escapeHtml(name)} joined as a demo judge.`);
+    }
+    return void (await reply("✅ You are in. " + JUDGE_HELP));
+  }
+  if (/^\/leave/i.test(text)) {
+    await removeJudge(chat);
+    return void (await reply("You left the demo. Send /join CODE to come back."));
+  }
+  if (!(await isJudgeChat(chat))) return void (await reply("This is the Gulf Volt pricing agent. If you are a demo judge, send: /join CODE"));
+
+  if (!text || text.startsWith("/")) return void (await reply(JUDGE_HELP));
+  if (!(await claimMessage("judge-send", `${chat}:${minuteBucket()}`))) return void (await reply("One message a minute, please. Try again shortly."));
+  await reply("📨 Reading your message. A card will arrive in a moment.");
+  await audit("judge_message", name, { chat_id: chat });
+  await processSupplierInput({ kind: "text", text }, `Telegram text (${name})`);
 }

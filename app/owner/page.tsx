@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import BackButton from "../components/BackButton";
 import type { Dashboard } from "@/lib/owner-insights";
 import { HistoryTab, Overview, ProductsTab } from "./Dashboard";
+import Judges from "./Judges";
 import "./owner.css";
 
 type Pending = {
@@ -332,6 +333,8 @@ export default function OwnerPanel() {
 
         </>
       )}
+
+      {tab === "tools" && <Judges />}
 
       {tab === "tools" && (
         <section className="card" style={{ marginBottom: 16 }}>

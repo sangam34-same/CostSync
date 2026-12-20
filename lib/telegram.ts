@@ -25,10 +25,10 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export async function sendOwner(text: string, extra: Record<string, unknown> = {}) {
+export async function sendOwner(text: string, extra: Record<string, unknown> = {}, chatId?: number | string) {
   if (!telegramReady()) return null;
   return tg<{ message_id: number }>("sendMessage", {
-    chat_id: requireEnv("OWNER_CHAT_ID"),
+    chat_id: chatId ?? requireEnv("OWNER_CHAT_ID"),
     text,
     parse_mode: "HTML",
     disable_web_page_preview: true,
@@ -192,9 +192,9 @@ export const approvalButtons = (key: string, options?: PriceOptions | null): { i
  * Replaces a card's text and removes its buttons. Photo cards have a caption instead of text,
  * so when Telegram says there is no text to edit, the caption is edited.
  */
-export async function editCard(messageId: number, text: string) {
+export async function editCard(messageId: number, text: string, chatId?: number | string) {
   if (!telegramReady()) return;
-  const base = { chat_id: requireEnv("OWNER_CHAT_ID"), message_id: messageId, parse_mode: "HTML", reply_markup: { inline_keyboard: [] } };
+  const base = { chat_id: chatId ?? requireEnv("OWNER_CHAT_ID"), message_id: messageId, parse_mode: "HTML", reply_markup: { inline_keyboard: [] } };
   try {
     await tg("editMessageText", { ...base, text });
   } catch (e) {
@@ -213,10 +213,10 @@ export async function editCard(messageId: number, text: string) {
 }
 
 /** Sends a photo (PNG bytes) to the owner with an HTML caption and optional buttons. */
-export async function sendOwnerPhoto(png: Buffer, caption: string, extra: Record<string, unknown> = {}) {
+export async function sendOwnerPhoto(png: Buffer, caption: string, extra: Record<string, unknown> = {}, chatId?: number | string) {
   if (!telegramReady()) return null;
   const form = new FormData();
-  form.append("chat_id", requireEnv("OWNER_CHAT_ID"));
+  form.append("chat_id", String(chatId ?? requireEnv("OWNER_CHAT_ID")));
   form.append("caption", caption.slice(0, 1024));
   form.append("parse_mode", "HTML");
   for (const [k, v] of Object.entries(extra)) form.append(k, typeof v === "string" ? v : JSON.stringify(v));
@@ -228,10 +228,10 @@ export async function sendOwnerPhoto(png: Buffer, caption: string, extra: Record
 }
 
 /** Swaps the picture of a photo card (e.g. to the approved version) and sets caption and buttons. */
-export async function editCardPhoto(messageId: number, png: Buffer, caption: string, buttons: unknown = { inline_keyboard: [] }) {
+export async function editCardPhoto(messageId: number, png: Buffer, caption: string, buttons: unknown = { inline_keyboard: [] }, chatId?: number | string) {
   if (!telegramReady()) return;
   const form = new FormData();
-  form.append("chat_id", requireEnv("OWNER_CHAT_ID"));
+  form.append("chat_id", String(chatId ?? requireEnv("OWNER_CHAT_ID")));
   form.append("message_id", String(messageId));
   form.append("media", JSON.stringify({ type: "photo", media: "attach://card", caption: caption.slice(0, 1024), parse_mode: "HTML" }));
   form.append("reply_markup", JSON.stringify(buttons));

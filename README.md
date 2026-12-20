@@ -143,3 +143,7 @@ tests/             unit tests for the pure functions
 - Login emails use Neon's shared sender (fine for a demo); production should use your own SMTP.
 - The in-memory rate limit is per server instance: it slows abuse but is not a global limit.
 - WhatsApp handles text only. Use Telegram or email for photos and PDFs.
+
+## Demo judges on Telegram
+
+Set `JUDGE_JOIN_CODE`. A judge opens the bot and sends `/join <code>`; from then on they receive every approval card and can tap Approve / Split / Keep / Decline, or send one supplier text a minute. Their decisions change the demo shop and are logged as `judge @name`. The owner sees the code and the list in Owner panel → Tools and can remove judges (or all of them) there. Leave the code empty to switch it off.

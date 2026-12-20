@@ -16,6 +16,7 @@ import { checkMarket, type MarketResult } from "./market";
 import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
 import { DECISION_LABEL, priceOptions, type Decision } from "./decisions";
 import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
+import { copiesFor, listJudges, saveCopy } from "./judges";
 import { approvalButtons, cardCaption, cardText, editCard, editCardPhoto, escapeHtml, money, sendOwner, sendOwnerPhoto } from "./telegram";
 import { renderCardPng, type CardInput } from "./card-image";
 
@@ -124,15 +125,28 @@ export async function processSupplierInput(input: SupplierInput, source: string)
     try {
       const buttons = approvalButtons(pending.id, options);
       let msg: { message_id: number } | null = null;
+      let png: Buffer | null = null;
+      const caption = cardCaption(pending, product.name, market);
+      const textCard = cardText(pending, product.name, market, undefined, product.minMarginPct, product.unitsPerMonth);
       // The designed image card first; the text card if drawing or uploading fails.
       try {
-        const png = await renderCardPng(cardInput(pending, product, market));
-        msg = await sendOwnerPhoto(png, cardCaption(pending, product.name, market), { reply_markup: buttons });
+        png = await renderCardPng(cardInput(pending, product, market));
+        msg = await sendOwnerPhoto(png, caption, { reply_markup: buttons });
       } catch (imgErr) {
         console.warn("image card failed, sending text card", imgErr);
-        msg = await sendOwner(cardText(pending, product.name, market, undefined, product.minMarginPct, product.unitsPerMonth), { reply_markup: buttons });
+        png = null;
+        msg = await sendOwner(textCard, { reply_markup: buttons });
       }
       if (msg) await setTelegramMessage(pending.id, msg.message_id);
+      // Demo judges get the same card, so they can approve from their own Telegram.
+      for (const j of await listJudges()) {
+        try {
+          const copy = png ? await sendOwnerPhoto(png, caption, { reply_markup: buttons }, j.chatId) : await sendOwner(textCard, { reply_markup: buttons }, j.chatId);
+          if (copy) await saveCopy(pending.id, j.chatId, copy.message_id);
+        } catch (e) {
+          console.warn("card to judge failed", j.chatId, e);
+        }
+      }
     } catch (e) {
       console.error("sending approval card failed", e);
       await audit("card_send_failed", "agent", { pending_id: pending.id, error: String(e) }, product.sku);
@@ -191,10 +205,16 @@ export async function refreshDecidedCard(res: DecisionResult, action: Action, ac
             `\n<i>${escapeHtml(actor)}</i>`;
       const text = cardText(row, name, (row.market as MarketResult) ?? null, status);
       // Photo cards get the approved / declined version of the image; text cards are edited.
+      // The owner card and every judge copy are redrawn.
+      const targets: { id: number; chatId?: number }[] = [
+        { id: row.telegramMessageId },
+        ...(await copiesFor(row.id)).map((c) => ({ id: c.messageId, chatId: c.chatId })),
+      ];
+      let png: Buffer | null = null;
       try {
         const [product] = await db().select().from(schema.products).where(eqSku(row.sku));
         if (!row.options || !product) throw new Error("no options or product");
-        const png = await renderCardPng(cardInput(row, product, (row.market as MarketResult) ?? null), {
+        png = await renderCardPng(cardInput(row, product, (row.market as MarketResult) ?? null), {
           kind: action === "reject" ? "declined" : "approved",
           title:
             action === "reject"
@@ -202,10 +222,17 @@ export async function refreshDecidedCard(res: DecisionResult, action: Action, ac
               : `${({ pass: "Approved", split: "Split approved", absorb: "Price kept" } as const)[action]} · live price ${money(row.finalPrice ?? row.oldPrice)}`,
           detail: action === "reject" ? `by ${actor}` : `was ${money(row.oldPrice)} · by ${actor}`,
         });
-        await editCardPhoto(row.telegramMessageId, png, text);
       } catch (e) {
         console.warn("receipt image failed, editing text instead", e);
-        await editCard(row.telegramMessageId, text);
+      }
+      for (const t of targets) {
+        try {
+          if (png) await editCardPhoto(t.id, png, text, undefined, t.chatId);
+          else await editCard(t.id, text, t.chatId);
+        } catch (e) {
+          console.warn("receipt edit failed, editing text instead", e);
+          await editCard(t.id, text, t.chatId);
+        }
       }
     }
   }

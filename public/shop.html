@@ -207,6 +207,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .cat{font-size:11px;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.12em}
 .name{font-weight:700;line-height:1.3}
 .spec{font-size:13px;color:var(--muted)}
+.buynow{width:100%;margin-top:8px;background:#e0a526;border-color:#d39a22;color:#0c1a2e}.buynow:hover:not(:disabled){background:#f0b83a;border-color:#c4841a}.buynow:disabled{opacity:.5}
 .row{margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .price{font:700 18px var(--display);font-variant-numeric:tabular-nums}
 .was{display:block;font:500 12px var(--body);color:var(--muted);text-decoration:line-through}
@@ -508,10 +509,11 @@ function render(){
     var c=document.createElement('article');c.className='card';c.id='p-'+p.sku;
     c.innerHTML='<div class="pic">'+(out?'<span class="tag low">Sold out</span>':(p.offer?'<span class="tag" style="background:#0b7a4b">'+esc(p.offer)+'</span>':upd?'<span class="tag">Price updated</span>':(p.stock<=10?'<span class="tag low">Only '+p.stock+' left</span>':'')))+'<img loading="lazy" alt="'+esc(p.name)+'" src="'+esc(p.img)+'"></div>'+
       '<div class="info"><span class="cat">'+esc(p.cat)+'</span><span class="name">'+esc(p.name)+'</span><span class="spec">'+esc(p.spec)+'</span>'+
-      '<div class="row"><span class="price">'+(upd?'<span class="was">'+money(p.previous)+'</span>':'')+money(p.price)+'</span><button type="button" class="btn primary" data-add="'+esc(p.sku)+'"'+(out?' disabled':'')+'>Add</button></div></div>';
+      '<div class="row"><span class="price">'+(upd?'<span class="was">'+money(p.previous)+'</span>':'')+money(p.price)+'</span><button type="button" class="btn primary" data-add="'+esc(p.sku)+'"'+(out?' disabled':'')+'>Add</button></div><button type="button" class="btn buynow" data-buy="'+esc(p.sku)+'"'+(out?' disabled':'')+'>Buy now</button></div>';
     g.appendChild(c);});
 }
-$('grid').addEventListener('click',function(e){var s=e.target.getAttribute&&e.target.getAttribute('data-add');if(s)add(s,1);});
+$('grid').addEventListener('click',function(e){var t=e.target;var s=t.getAttribute&&t.getAttribute('data-add');if(s){add(s,1);return;}
+  var b=t.getAttribute&&t.getAttribute('data-buy');if(b)buyNow(b);});
 
 /* ---------- cart ---------- */
 function tier(q){return q>=50?0.10:q>=10?0.05:0;}
@@ -534,8 +536,14 @@ $('openCart').onclick=function(){openCart(true);};$('closeCart').onclick=functio
 $('scrim').onclick=function(){openCart(false);};
 function closeModal(){$('modal').classList.remove('on');}
 
-var wantCheckout=false;
-$('checkout').onclick=function(){
+var wantCheckout=false, direct=null;
+// Buy now: order one product straight away. The cart is left untouched.
+function buyNow(sku){var p=byId(sku);if(!p||p.stock<=0)return;direct={sku:sku,qty:1};openCart(false);
+  var go=function(){
+    if(!ME){wantCheckout=true;toast('Please log in or sign up to place your order.');openAuth('in');$('aErr').textContent='Log in or create an account to buy this product.';return;}
+    openCheckout();};
+  if(ME===undefined)loadMe().then(go);else go();}
+$('checkout').onclick=function(){direct=null;
   // Ordering needs an account: ask shoppers to log in (or sign up), then continue to checkout.
   var go=function(){
     if(!ME){wantCheckout=true;toast('Please log in or sign up to place your order.');openAuth('in');$('aErr').textContent='Log in or create an account to place your order. Your cart is saved.';return;}
@@ -544,7 +552,10 @@ $('checkout').onclick=function(){
 };
 function openCheckout(){
   var m=$('modal');m.classList.add('on');
+  var dp=direct&&byId(direct.sku);
+  if(direct&&!dp)direct=null;
   $('mbody').innerHTML='<form id="oform" style="display:grid;gap:10px" novalidate>'+
+   (dp?'<div style="display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px"><img alt="" src="'+esc(dp.img)+'" style="width:54px;height:54px;object-fit:cover;border-radius:8px"><div style="flex:1"><b>'+esc(dp.name)+'</b><div class="qty" style="margin-top:4px"><button type="button" id="bq-" aria-label="Fewer">-</button><span id="bq">'+direct.qty+'</span><button type="button" id="bq+" aria-label="More">+</button></div></div><b id="bt">'+money(dp.price*direct.qty)+'</b></div>':'')+
    '<label>Full name<input id="fn" autocomplete="name"></label>'+
    '<label>Email<input id="fe" type="email" autocomplete="email"></label>'+
    '<label>Phone (with country code)<input id="fp" type="tel" autocomplete="tel" placeholder="+1 555 010 0199"></label>'+
@@ -554,6 +565,8 @@ function openCheckout(){
    '<div class="err" id="ferr" role="alert"></div>'+
    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="mc">Cancel</button><button class="btn primary" type="submit" id="mp">Place order</button></div></form>';
   $('mc').onclick=closeModal;
+  if(dp){var setQ=function(d){var q=direct.qty+d;if(q<1)return;if(q>dp.stock){toast('Only '+dp.stock+' of '+dp.name+' in stock');return;}direct.qty=q;$('bq').textContent=q;$('bt').textContent=money(dp.price*q);};
+    $('bq-').onclick=function(){setQ(-1);};$('bq+').onclick=function(){setQ(1);};}
   $('oform').onsubmit=function(ev){ev.preventDefault();placeOrder();};
   if(ME){$('fn').value=ME.name||'';$('fe').value=ME.email||'';$('fe').readOnly=true;}
   try{var sc=localStorage.getItem('gv2-coupon');if(sc&&promoActive())$('fc').value=sc;}catch(x){}
@@ -561,13 +574,13 @@ function openCheckout(){
 function placeOrder(){
   var btn=$('mp');btn.disabled=true;btn.textContent='Placing order';$('ferr').textContent='';
   var body={customer:{name:$('fn').value,email:$('fe').value,phone:$('fp').value,address:$('fa').value},
-    lines:Object.keys(state.cart).map(function(k){var p=byId(k);return {sku:k,name:p.name,qty:state.cart[k],listPrice:p.price};}),
+    lines:(direct?[direct.sku]:Object.keys(state.cart)).map(function(k){var p=byId(k);return {sku:k,name:p.name,qty:direct?direct.qty:state.cart[k],listPrice:p.price};}),
     payment:$('fpay').value==='bank'?'bank':'cod',coupon:$('fc').value.trim(),note:''};
   fetch(BASE+(CFG.orderPath||'/order'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json().catch(function(){return {ok:false,error:'The shop could not read the answer. Try again.'};});})
    .then(function(res){
      if(!res||!res.ok){$('ferr').textContent=(res&&res.error)||'The order was not accepted.';btn.disabled=false;btn.textContent='Place order';return;}
-     state.cart={};saveCart();cart();loadProducts(false);
+     if(direct)direct=null;else state.cart={};saveCart();cart();loadProducts(false);
      var t=res.totals||{};
      $('mbody').innerHTML='<p style="margin:0"><b>Order '+esc(res.id)+' received.</b> The shop owner has been notified.</p>'+
        '<table class="tbl"><tbody><tr><td>Subtotal</td><td class="num">'+money(t.sub||0)+'</td></tr>'+(t.discount?'<tr><td>Volume discount</td><td class="num">-'+money(t.discount)+'</td></tr>':'')+(t.coupon?'<tr><td>Coupon</td><td class="num">-'+money(t.coupon)+'</td></tr>':'')+'<tr><td>Delivery</td><td class="num">'+(t.ship?money(t.ship):'Free')+'</td></tr><tr><td><b>Total</b></td><td class="num"><b>'+money(t.total||res.total||0)+'</b></td></tr></tbody></table>'+

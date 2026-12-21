@@ -291,7 +291,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
             <div>
               <span class="promo-eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.3 6.8.5-5.2 4.4 1.7 6.6L12 16.3 6.1 19.8l1.7-6.6L2.6 8.8l6.8-.5z" fill="currentColor"/></svg><span id="promoEyebrow">Christmas Sale</span></span>
               <h1 id="promoTitle">Holiday tech, <em>wrapped in savings.</em></h1>
-              <p class="lead" id="promoLead">Take <b id="promoPct1">10%</b> off everything with your personal code <b id="promoCode1">······</b>, on top of free delivery across Dubai. Prices stay live from CostSync, so you always pay today's fair price.</p>
+              <p class="lead" id="promoLead">Take <b id="promoPct1">10%</b> off everything with your personal code <b id="promoCode1">······</b>, on top of free worldwide shipping. Prices stay live from CostSync, so you always pay today's fair price.</p>
               <div class="promo-cta">
                 <a class="hbtn gold" href="#grid" id="promoShop">Shop the offers</a>
                 <button class="hbtn light" type="button" id="promoCopy"><span class="promo-code">Copy code <code id="promoCode2">······</code></span></button>
@@ -311,7 +311,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
               </div>
             </div>
             <div class="promo-perks">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Free delivery over <b id="promoShip">&nbsp;75</b></span>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Free shipping over <b id="promoShip">&nbsp;75</b></span>
               <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Extra 10% off 50+ units</span>
               <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Cash on delivery or bank transfer</span>
               <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Prices updated live by CostSync</span>
@@ -325,13 +325,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </section>
   <section class="hero" id="shop">
     <div>
-      <h1>Premium electronics, delivered across Dubai.</h1>
+      <h1>Premium electronics, shipped worldwide.</h1>
       <p>Prices here are live from CostSync. When a supplier changes a cost, the shop owner approves the new price in Telegram and it appears in this shop within seconds.</p>
     </div>
     <div class="perks">
       <div class="perk"><b>Live</b><span>prices and stock</span></div>
       <div class="perk"><b>10%</b><span>off 50+ units</span></div>
-      <div class="perk"><b id="pShip">Free</b><span>delivery over 75</span></div>
+      <div class="perk"><b id="pShip">Free</b><span>shipping over 75</span></div>
     </div>
   </section>
   <div class="bar">
@@ -399,7 +399,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <footer style="max-width:1200px;margin:0 auto;padding:24px 16px 40px;color:var(--muted);font-size:13px">
-  Gulf Volt is a demo shop for the CostSync hackathon project. Prices and stock come from the CostSync database. Orders are saved in CostSync and the owner is notified in Telegram. Product photos come from public web sources; check each licence before commercial use.
+  Gulf Volt ships worldwide. Prices are in US dollars, exclude local taxes and import duties, and come live from the CostSync pricing agent. Orders are saved in CostSync and the shop owner is notified in Telegram. Product photos come from public web sources; check each licence before commercial use.
 </footer>
 
 <div class="scrim" id="scrim"></div>
@@ -454,7 +454,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script src="products.js"></script>
 <script>
 (function(){
-var CFG=window.COSTSYNC||{}, CUR=CFG.currency||'€', BASE=(CFG.apiBase||'/api/store').replace(/\/$/,'');
+var CFG=window.COSTSYNC||{}, CUR=CFG.currency||'$', BASE=(CFG.apiBase||'/api/store').replace(/\/$/,'');
 var P=(window.PRODUCTS||[]).map(function(p,i){return {sku:p.sku,name:p.name,img:p.img,cat:p.cat,spec:p.spec,price:p.price,previous:p.price,changedAt:'',stock:p.stock,order:i};});
 var CATS=['All'];P.forEach(function(p){if(CATS.indexOf(p.cat)<0)CATS.push(p.cat);});
 var PH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eef1f5"/><text x="200" y="160" font-family="Arial" font-size="22" fill="#8a96a8" text-anchor="middle">Photo coming soon</text></svg>');
@@ -547,8 +547,8 @@ function openCheckout(){
   $('mbody').innerHTML='<form id="oform" style="display:grid;gap:10px" novalidate>'+
    '<label>Full name<input id="fn" autocomplete="name"></label>'+
    '<label>Email<input id="fe" type="email" autocomplete="email"></label>'+
-   '<label>Phone<input id="fp" type="tel" autocomplete="tel"></label>'+
-   '<label>Delivery address<textarea id="fa" rows="2" autocomplete="street-address"></textarea></label>'+
+   '<label>Phone (with country code)<input id="fp" type="tel" autocomplete="tel" placeholder="+1 555 010 0199"></label>'+
+   '<label>Shipping address (street, city, postcode, country)<textarea id="fa" rows="2" autocomplete="street-address" placeholder="Street, city, postcode, country"></textarea></label>'+
    '<label>Payment<select id="fpay"><option value="cod">Cash on delivery</option><option value="bank">Bank transfer</option></select></label>'+
    '<label>Coupon code (optional)<input id="fc"></label>'+
    '<div class="err" id="ferr" role="alert"></div>'+

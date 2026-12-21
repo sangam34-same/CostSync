@@ -91,8 +91,8 @@ describe("Telegram card", () => {
   });
   it("shows the choices, margins, the profit guard and the quoted line", () => {
     const t = cardText(pending, "Nova X Smartphone", null, undefined, 20);
-    expect(t).toMatch(/★ Approve\s+€659\.99/);
-    expect(t).toMatch(/Keep\s+€616\.99/);
+    expect(t).toMatch(/★ Approve\s+\$659\.99/);
+    expect(t).toMatch(/Keep\s+\$616\.99/);
     expect(t).toContain("Recommended");
     expect(t).toContain("raised to keep the 20% minimum margin");
     expect(t).toContain("keeps ≥ 20% margin");

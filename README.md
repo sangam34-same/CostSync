@@ -40,7 +40,7 @@ supplier email / Telegram / WhatsApp / pasted text
   A price is used only if it appears in the exact line the AI quotes, and that line is in the message.
 - **One decision per card.** The decision, product update, price history and audit row are one SQL
   statement, so a double tap cannot apply twice. Cards expire after `PENDING_EXPIRY_HOURS` (48).
-- **Currency is converted, never guessed** (`FX_RATES`). Competitor prices in AED are converted too.
+- **Currency is converted, never guessed** (`FX_RATES`). Competitor prices in other currencies are converted too.
 - **Public routes never return cost or margin.** Orders are priced from the database; stock and the
   one-time offer code are taken in the same statement that saves the order.
 - **Gmail access is read-only**, and the agent sends no emails to suppliers.

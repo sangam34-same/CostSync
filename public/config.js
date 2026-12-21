@@ -6,16 +6,16 @@ window.COSTSYNC = {
   productSavePath: '/product-save',      // POST: owner adds or edits a product (needs the owner key)
   orderPath: '/order',                   // POST: place an order
   controlPanel: '/owner',                // CostSync owner panel: approve, check email, audit log
-  currency: '€',                    // shop currency symbol; keep in step with CURRENCY in the app settings
+  currency: '$',                    // shop currency symbol; keep in step with CURRENCY in the app settings
   refreshSeconds: 20,                    // how often the shop checks for new approved prices
   freeDeliveryOver: 75,                  // shown in the offer banner; keep in step with FREE_DELIVERY_OVER
   // Seasonal offer banner. The code must also be listed in the COUPONS setting (e.g. XMAS10:10).
-  // The banner shows itself only until 'ends' (Dubai time), then the normal hero returns.
+  // The banner shows itself only until 'ends' (UTC), then the normal hero returns.
   promo: {
     eyebrow: 'Christmas Sale',
     code: 'XMAS10',                       // fallback; each visit gets its own one-time code from the server
     pct: 10,
-    ends: '2026-12-27T00:00:00+04:00',
+    ends: '2026-12-27T00:00:00Z',
     // Product posters shown after the offer card. 'title' may use <em> for the gold words.
     posters: [
       { theme: 'emerald', eyebrow: 'Gift guide · Audio', title: 'The gift of <em>great sound.</em>',

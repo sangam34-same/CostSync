@@ -17,8 +17,18 @@ export function numEnv(name: string, fallback: number): number {
 }
 
 export const settings = {
-  currency: () => env("CURRENCY") ?? "EUR",
-  /** Rates that turn a supplier currency into the shop currency, e.g. "AED:0.25,USD:0.92". */
+  currency: () => env("CURRENCY") ?? "USD",
+  /** IANA time zone for "today" in reports and the dashboard, e.g. "UTC" or "America/New_York". */
+  timezone: () => {
+    const tz = env("SHOP_TIMEZONE") ?? "UTC";
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: tz });
+      return tz;
+    } catch {
+      return "UTC";
+    }
+  },
+  /** Rates that turn a supplier currency into the shop currency, e.g. "EUR:1.08,GBP:1.27". */
   fxRates: () => {
     const map = new Map<string, number>();
     for (const part of (env("FX_RATES") ?? "").split(",")) {
@@ -33,10 +43,12 @@ export const settings = {
   coupons: () => env("COUPONS"),
   /** Shown on /impact: minutes a person would spend updating one price by hand. */
   manualMinutesPerChange: () => numEnv("MANUAL_MINUTES_PER_CHANGE", 10),
-  vatPct: () => numEnv("VAT_PCT", 5),
+  /** Tax already inside the shelf prices, in percent. 0 = prices are final and no tax is assumed. */
+  vatPct: () => numEnv("VAT_PCT", 0),
   priceEnding: () => env("PRICE_ENDING") ?? ".99",
   pendingExpiryHours: () => numEnv("PENDING_EXPIRY_HOURS", 48),
-  marketCountry: () => env("MARKET_COUNTRY") ?? "ae",
+  /** Country code for competitor price searches (Google "gl"), e.g. "us", "gb", "in". */
+  marketCountry: () => env("MARKET_COUNTRY") ?? "us",
   /** Exact supplier addresses from SUPPLIER_ALLOWLIST. Product supplier domains are added in gmail.ts. */
   supplierAllowlist: () =>
     (env("SUPPLIER_ALLOWLIST") ?? "")

@@ -4,14 +4,14 @@
  *
  * Profit = net sales (ex VAT, after volume discounts and coupons) minus what the items cost the
  * shop. Delivery fees are left out. The cost is the one recorded when the order was placed; for
- * older orders it falls back to the product's current cost. All days use Dubai time.
+ * older orders it falls back to the product's current cost. All days use the shop time zone (SHOP_TIMEZONE, default UTC).
  */
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { settings } from "./env";
 import { marginPct } from "./pricing";
 
-export const SHOP_TZ = "Asia/Dubai";
+export const SHOP_TZ = settings.timezone();
 
 export type Totals = { orders: number; sales: number; profit: number };
 export type DailyPoint = Totals & { day: string };

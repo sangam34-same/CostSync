@@ -339,7 +339,7 @@ export default function OwnerPanel() {
       {tab === "tools" && (
         <section className="card" style={{ marginBottom: 16 }}>
           <h2>Daily summary on Telegram</h2>
-          <p className="muted">Every evening (about 18:00 Dubai time) you get one message with today&apos;s profit, orders, proposals waiting, low stock and the best seller.</p>
+          <p className="muted">Every evening (about 18:00 UTC) you get one message with today&apos;s profit, orders, proposals waiting, low stock and the best seller.</p>
           <button
             className="primary"
             disabled={!!busy}

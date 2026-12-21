@@ -13,7 +13,7 @@ export type PriceInput = {
   cost: number;
   /** Minimum gross margin on the net selling price, in percent (0–95). */
   minMarginPct: number;
-  /** VAT rate in percent, e.g. 5 for the UAE. */
+  /** VAT rate in percent, e.g. 5 for a 5% VAT, 0 when no tax is assumed. */
   vatPct: number;
   /** True when the shelf price includes VAT. */
   pricesIncludeVat?: boolean;

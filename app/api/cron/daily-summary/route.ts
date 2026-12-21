@@ -1,5 +1,5 @@
 import { isCron, isOwnerRequest, unauthorized } from "@/lib/auth";
-import { env } from "@/lib/env";
+import { env, settings } from "@/lib/env";
 import { claimMessage } from "@/lib/processed";
 import { buildSummary, loadSummaryData } from "@/lib/summary";
 import { money, sendOwner, telegramReady } from "@/lib/telegram";
@@ -9,8 +9,8 @@ export const maxDuration = 60;
 
 /**
  * Evening summary on Telegram. Vercel's scheduler calls it once a day (vercel.json, about 18:00
- * Dubai time; Vercel sends Bearer CRON_SECRET). The seller can also send it on demand with ?force=1.
- * Without force it goes out at most once per Dubai day.
+ * UTC; Vercel sends Bearer CRON_SECRET). The seller can also send it on demand with ?force=1.
+ * Without force it goes out at most once per shop day.
  */
 async function run(req: Request) {
   if (!isCron(req) && !(await isOwnerRequest(req))) return unauthorized();
@@ -18,7 +18,7 @@ async function run(req: Request) {
 
   const force = new URL(req.url).searchParams.get("force") === "1";
   const data = await loadSummaryData();
-  if (!force && !(await claimMessage("summary", new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" })))) {
+  if (!force && !(await claimMessage("summary", new Date().toLocaleDateString("en-CA", { timeZone: settings.timezone() })))) {
     return Response.json({ ok: true, sent: false, reason: "already sent today" });
   }
 

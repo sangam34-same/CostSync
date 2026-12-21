@@ -48,7 +48,7 @@ export default function Judges() {
                 {info.judges.map((j) => (
                   <tr key={j.chatId}>
                     <td>{j.name || "judge"}</td>
-                    <td className="muted">joined {new Date(j.joinedAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="muted">joined {new Date(j.joinedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                     <td><button type="button" onClick={() => post({ action: "remove", chatId: j.chatId })}>Remove</button></td>
                   </tr>
                 ))}

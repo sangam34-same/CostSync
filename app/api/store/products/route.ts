@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Public catalogue for public/shop.html. Never returns cost, margin or supplier.
- * previousPrice/changedAt come from the latest approved change, for the "Price updated" tag.
+ * previousPrice/changedAt come from the latest approved change, for the "Price updated" tag. When the
+ * price was edited by hand after that change, the old "was" price no longer applies and is left out.
  */
 export async function GET(req: Request) {
   if (rateLimited(req, 120)) return tooMany();
@@ -16,9 +17,9 @@ export async function GET(req: Request) {
            h.old_price AS previous_price, h.changed_at
       FROM products p
       LEFT JOIN LATERAL (
-        SELECT old_price, changed_at FROM price_history
+        SELECT old_price, new_price, changed_at FROM price_history
          WHERE sku = p.sku ORDER BY changed_at DESC LIMIT 1
-      ) h ON true
+      ) h ON abs(h.new_price - p.price) < 0.005
      ORDER BY p.sku
   `);
   const products = (res.rows as Record<string, unknown>[]).map((r) => ({

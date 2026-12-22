@@ -28,8 +28,8 @@ export default function PrivacyPage() {
       <h2>Gmail access</h2>
       <ul>
         <li>CostSync connects only to the shop owner&apos;s own Gmail account, with <b>read-only</b> access (<code>gmail.readonly</code>).</li>
-        <li>It only opens emails whose sender or subject marks them as a supplier price update (for example a subject with “price”, “quote” or “invoice”), from the last 2 days.</li>
-        <li>It never sends, deletes, labels or marks emails as read, and never reads other emails.</li>
+        <li>It looks only at emails from the last 2 days that mention prices (for example “price”, “quote” or “invoice”) or carry an attachment. An AI check then decides which are real supplier price updates; the others are ignored.</li>
+        <li>It never sends, deletes, labels or marks emails as read, and never opens emails outside that search.</li>
         <li>Email content is used only to extract product prices. It is not sold, shared for advertising, or used to train AI models by CostSync.</li>
         <li>
           CostSync&apos;s use of information received from Google APIs adheres to the{" "}
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
 
       <h2>Where data goes</h2>
       <ul>
-        <li><b>AI reading:</b> the text, photo or PDF of a supplier price update is sent to Groq, and to Google Gemini as a backup, only to read the prices.</li>
+        <li><b>AI reading:</b> the sender, subject and first part of each email found by that search are sent to Groq (Google Gemini as a backup) to decide whether it is a price update. For real price updates, the text, photo or PDF is sent too, only to read the prices.</li>
         <li><b>Market prices:</b> product names are searched on Serper (Google Shopping results) to compare competitor prices.</li>
         <li><b>Approvals:</b> price proposals are sent to the owner on Telegram.</li>
         <li><b>Storage:</b> products, prices, proposals, orders and an audit log are stored in a Neon Postgres database. Full emails are not stored; only the sender address, the subject and the quoted price line are kept.</li>

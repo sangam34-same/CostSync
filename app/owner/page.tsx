@@ -365,21 +365,22 @@ export default function OwnerPanel() {
 }
 
 function ProductForm({ onSave }: { onSave: (body: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({ sku: "", name: "", category: "General", cost: "", price: "", stock: "10", minMarginPct: "20", imageUrl: "", description: "" });
+  const [f, setF] = useState({ sku: "", name: "", category: "", cost: "", price: "", stock: "", minMarginPct: "", imageUrl: "", description: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
+    <form onSubmit={(e) => { e.preventDefault(); onSave(Object.fromEntries(Object.entries(f).filter(([, v]) => v.trim() !== ""))); }}>
+      <p className="muted">To change a product, enter its SKU and only what changes. Empty fields stay as they are.</p>
       <div className="cols">
         <div><label>SKU</label><input value={f.sku} onChange={set("sku")} required /></div>
         <div><label>Category</label><input value={f.category} onChange={set("category")} /></div>
       </div>
       <label>Name (use the real product name so market search finds it)</label>
-      <input value={f.name} onChange={set("name")} required />
+      <input value={f.name} onChange={set("name")} />
       <div className="cols">
-        <div><label>Cost (excl. VAT)</label><input type="number" step="0.01" value={f.cost} onChange={set("cost")} required /></div>
-        <div><label>Shelf price (incl. VAT)</label><input type="number" step="0.01" value={f.price} onChange={set("price")} required /></div>
-        <div><label>Stock</label><input type="number" value={f.stock} onChange={set("stock")} /></div>
-        <div><label>Minimum margin %</label><input type="number" step="0.1" value={f.minMarginPct} onChange={set("minMarginPct")} /></div>
+        <div><label>Cost (excl. VAT)</label><input type="number" step="0.01" value={f.cost} onChange={set("cost")} /></div>
+        <div><label>Shelf price (incl. VAT)</label><input type="number" step="0.01" value={f.price} onChange={set("price")} /></div>
+        <div><label>Stock</label><input type="number" value={f.stock} onChange={set("stock")} placeholder="How many you have" /></div>
+        <div><label>Minimum margin %</label><input type="number" step="0.1" value={f.minMarginPct} onChange={set("minMarginPct")} placeholder="20 for a new product" /></div>
       </div>
       <label>Image URL (optional)</label>
       <input value={f.imageUrl} onChange={set("imageUrl")} />

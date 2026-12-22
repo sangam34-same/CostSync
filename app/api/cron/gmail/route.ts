@@ -2,7 +2,7 @@ import { isCron, isOwnerRequest, unauthorized } from "@/lib/auth";
 import { runEmailCheck, runQuickCheck } from "@/lib/mailcheck";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300; // a long price list needs several seconds per product
 
 /**
  * Checks Gmail for new supplier emails. The scheduler (Bearer CRON_SECRET, cron-job.org every

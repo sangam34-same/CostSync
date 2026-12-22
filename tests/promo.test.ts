@@ -20,6 +20,6 @@ describe("one-time promo codes", () => {
   });
   it("expires no later than the end of the sale", () => {
     const now = Date.parse("2026-12-26T22:00:00+04:00");
-    expect(promoExpiry(now).getTime()).toBeLessThanOrEqual(Date.parse("2026-12-27T00:00:00+04:00"));
+    expect(promoExpiry(now).getTime()).toBeLessThanOrEqual(Date.parse("2026-12-27T00:00:00Z"));
   });
 });

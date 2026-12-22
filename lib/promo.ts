@@ -12,7 +12,7 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const promoSettings = () => ({
   prefix: (env("PROMO_PREFIX") ?? "XMAS").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "GV",
   pct: Math.min(Math.max(Number(env("PROMO_PCT") ?? 10), 1), 50),
-  ends: env("PROMO_ENDS") ?? "2026-12-27T00:00:00+04:00",
+  ends: env("PROMO_ENDS") ?? "2026-12-27T00:00:00Z",
   hours: Math.min(Math.max(Number(env("PROMO_CODE_HOURS") ?? 48), 1), 24 * 14),
 });
 

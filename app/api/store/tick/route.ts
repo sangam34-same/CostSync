@@ -6,7 +6,7 @@ import { claimMessage } from "@/lib/processed";
 import { mailConfigured, runEmailCheck } from "@/lib/mailcheck";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300; // a long price list needs several seconds per product
 
 const WINDOW_MS = 30_000;
 

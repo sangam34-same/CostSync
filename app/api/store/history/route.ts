@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { rateLimited, tooMany } from "@/lib/auth";
+import { channelLabel } from "@/lib/impact-math";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,8 @@ export async function GET(req: Request) {
         at: r.decided_at,
         product: r.product,
         supplier: r.supplier ?? "",
-        channel: r.source,
+        // a label such as "Email": the raw source holds the sender's name and address
+        channel: channelLabel(String(r.source ?? "")),
         // pass / split / absorb / reject: the shop's Owner view shows these as Passed on, Split, Absorbed, Rejected
         decision: r.status === "rejected" ? "reject" : (r.decision ?? "approved"),
         oldPrice: Number(r.old_price),

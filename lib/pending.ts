@@ -15,15 +15,15 @@ export function newKey(): string {
 }
 
 /** Marks older pending rows for this SKU as expired so an old cost never wins over a newer one. */
-async function supersede(sku: string) {
+export async function supersede(sku: string, note = `⏱ Replaced by a newer cost for ${escapeHtml(sku)}.`) {
   const old = await db()
     .update(schema.pendingChanges)
     .set({ status: "expired", decidedAt: new Date() })
     .where(and(eq(schema.pendingChanges.sku, sku), eq(schema.pendingChanges.status, "pending")))
     .returning();
   for (const row of old) {
-    if (row.telegramMessageId) await editCard(row.telegramMessageId, `⏱ Replaced by a newer cost for ${escapeHtml(sku)}.`);
-    await editCopies(row.id, `⏱ Replaced by a newer cost for ${escapeHtml(sku)}.`);
+    if (row.telegramMessageId) await editCard(row.telegramMessageId, note);
+    await editCopies(row.id, note);
     await audit("pending_superseded", "system", { pending_id: row.id }, sku);
   }
 }

@@ -141,6 +141,7 @@ export async function listSupplierEmails(
   isNew: (id: string) => Promise<boolean>,
   supplierDomains: string[],
   max = 10,
+  release: (id: string) => Promise<void> = async () => {},
 ): Promise<SupplierEmail[]> {
   const allow = settings.supplierAllowlist();
   const domains = [...new Set(supplierDomains.map((d) => d.toLowerCase()))];
@@ -165,27 +166,37 @@ export async function listSupplierEmails(
     if (open && (perSender.get(sender) ?? 0) >= DEMO_MAX_PER_SENDER) continue;
     if (!(await isNew(id))) continue; // claimed only once it will really be processed
     perSender.set(sender, (perSender.get(sender) ?? 0) + 1);
-    const msg = await gget<{ payload: Part }>(token, `/messages/${id}?format=full`);
-
-    const parts = walk(msg.payload);
-    const inputs: SupplierInput[] = [];
-    const plain = parts.find((p) => p.mimeType === "text/plain" && p.body?.data && !p.filename);
-    const html = parts.find((p) => p.mimeType === "text/html" && p.body?.data && !p.filename);
-    const body = plain ? b64url(plain.body!.data!).toString("utf8") : html ? stripHtml(b64url(html.body!.data!).toString("utf8")) : "";
-    if (body.trim()) inputs.push({ kind: "text", text: `Subject: ${subject}\nFrom: ${from}\n\n${body}` });
-
-    for (const p of parts) {
-      if (!p.filename || !p.body?.attachmentId) continue;
-      if ((p.body.size ?? 0) > 15 * 1024 * 1024) continue;
-      const mime = (p.mimeType ?? "").toLowerCase();
-      const isPdf = mime === "application/pdf" || p.filename.toLowerCase().endsWith(".pdf");
-      const isImage = mime.startsWith("image/");
-      if (!isPdf && !isImage) continue;
-      const att = await gget<{ data: string }>(token, `/messages/${id}/attachments/${p.body.attachmentId}`);
-      const base64 = b64url(att.data).toString("base64");
-      inputs.push(isPdf ? { kind: "pdf", base64 } : { kind: "image", base64, mime });
+    try {
+      emails.push({ id, from, subject, inputs: await readInputs(token, id, from, subject) });
+    } catch (e) {
+      // Not read after all: let the next check try it again, and still handle the ones already read.
+      console.error("gmail message could not be fetched", id, e);
+      await release(id);
     }
-    emails.push({ id, from, subject, inputs });
   }
   return emails;
+}
+
+/** The body text and the PDF or image attachments of one email. */
+async function readInputs(token: string, id: string, from: string, subject: string): Promise<SupplierInput[]> {
+  const msg = await gget<{ payload: Part }>(token, `/messages/${id}?format=full`);
+  const parts = walk(msg.payload);
+  const inputs: SupplierInput[] = [];
+  const plain = parts.find((p) => p.mimeType === "text/plain" && p.body?.data && !p.filename);
+  const html = parts.find((p) => p.mimeType === "text/html" && p.body?.data && !p.filename);
+  const body = plain ? b64url(plain.body!.data!).toString("utf8") : html ? stripHtml(b64url(html.body!.data!).toString("utf8")) : "";
+  if (body.trim()) inputs.push({ kind: "text", text: `Subject: ${subject}\nFrom: ${from}\n\n${body}` });
+
+  for (const p of parts) {
+    if (!p.filename || !p.body?.attachmentId) continue;
+    if ((p.body.size ?? 0) > 15 * 1024 * 1024) continue;
+    const mime = (p.mimeType ?? "").toLowerCase();
+    const isPdf = mime === "application/pdf" || p.filename.toLowerCase().endsWith(".pdf");
+    const isImage = mime.startsWith("image/");
+    if (!isPdf && !isImage) continue;
+    const att = await gget<{ data: string }>(token, `/messages/${id}/attachments/${p.body.attachmentId}`);
+    const base64 = b64url(att.data).toString("base64");
+    inputs.push(isPdf ? { kind: "pdf", base64 } : { kind: "image", base64, mime });
+  }
+  return inputs;
 }

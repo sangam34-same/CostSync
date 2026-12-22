@@ -108,7 +108,7 @@ export default async function ImpactPage() {
           {!data && <p className="im-banner">Live numbers are unavailable right now. Everything below still explains how CostSync works.</p>}
           {data && !hasActivity && (
             <p className="im-banner">
-              No supplier changes yet. Open the <a href="/owner">owner panel</a> and press <b>Run sample supplier email</b>, then
+              No supplier changes yet. Open the <a href="/owner">owner panel</a> and paste a supplier message under <b>Tools</b>, then
               choose on the Telegram card: this page fills in within 20 seconds.
             </p>
           )}
@@ -220,7 +220,7 @@ export default async function ImpactPage() {
               <li><b>AI reads, code calculates.</b> The model only extracts text into a validated schema; all arithmetic is tested code.</li>
               <li><b>Quoted evidence.</b> Every price must appear in the exact line it came from, shown on the card for a two-second check.</li>
               <li><b>Exactly once.</b> A decision is one database statement; tapping twice changes nothing. Messages are never processed twice.</li>
-              <li><b>Private by design.</b> Gmail access is read-only and limited to known suppliers. Public pages never show cost or margin per product.</li>
+              <li><b>Private by design.</b> Gmail access is read-only, and only supplier price updates are used. Public pages never show cost or margin per product.</li>
               <li><b>Fully auditable.</b> Every read, proposal, decision and order is in the audit log in the owner panel.</li>
             </ul>
           </div>

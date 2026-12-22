@@ -9,7 +9,7 @@ import { escapeHtml, sendOwner } from "./telegram";
 import { db, schema } from "./db";
 import { hasRecentMail, listSupplierEmails } from "./gmail";
 import { imapReady, listSupplierEmailsImap } from "./imap";
-import { claimMessage } from "./processed";
+import { claimMessage, releaseMessage } from "./processed";
 import { processSupplierInput } from "./pipeline";
 import { expireOld } from "./pending";
 import { audit } from "./audit";
@@ -51,6 +51,8 @@ export async function runEmailCheck(): Promise<CheckResult> {
     emails = await read(
       (id) => claimMessage("gmail", id),
       domains.map((r) => r.d!).filter(Boolean),
+      undefined,
+      (id) => releaseMessage("gmail", id),
     );
   } catch (e) {
     const error = String(e instanceof Error ? e.message : e);
@@ -65,17 +67,24 @@ export async function runEmailCheck(): Promise<CheckResult> {
   const results = [];
   let skipped = 0;
   for (const email of emails) {
-    const text = email.inputs.map((i) => (i.kind === "text" ? i.text : "")).join("\n");
-    const attachments = email.inputs.flatMap((i) => (i.kind === "text" ? [] : [{ kind: i.kind }]));
-    const verdict = await classifyEmail({ from: email.from, subject: email.subject, text, attachments }, products);
-    if (!shouldProcess(verdict)) {
-      skipped++;
-      await audit("gmail_skipped", "agent", { from: email.from, subject: email.subject, ...verdict });
-      continue;
-    }
-    await audit("gmail_received", "system", { from: email.from, subject: email.subject, parts: email.inputs.length, verdict });
-    for (const input of email.inputs) {
-      results.push(await processSupplierInput(input, `email from ${email.from}`));
+    // One bad email must not stop the others: they are already marked as seen.
+    try {
+      const text = email.inputs.map((i) => (i.kind === "text" ? i.text : "")).join("\n");
+      const attachments = email.inputs.flatMap((i) => (i.kind === "text" ? [] : [{ kind: i.kind }]));
+      const verdict = await classifyEmail({ from: email.from, subject: email.subject, text, attachments }, products);
+      if (!shouldProcess(verdict)) {
+        skipped++;
+        await audit("gmail_skipped", "agent", { from: email.from, subject: email.subject, ...verdict });
+        continue;
+      }
+      await audit("gmail_received", "system", { from: email.from, subject: email.subject, parts: email.inputs.length, verdict });
+      for (const input of email.inputs) {
+        results.push(await processSupplierInput(input, `email from ${email.from}`));
+      }
+    } catch (e) {
+      console.error("supplier email failed", e);
+      await audit("email_failed", "system", { from: email.from, subject: email.subject, error: String(e) });
+      await sendOwner(`⚠️ Could not finish the supplier email “${escapeHtml(email.subject.slice(0, 120))}”. Please check it yourself or send it again.`).catch(() => {});
     }
   }
   const result = { ok: true, expired, emails: emails.length - skipped, skipped, proposals: results.reduce((n, r) => n + r.proposals.length, 0) };
@@ -99,7 +108,7 @@ async function alertOwnerOnce(error: string) {
     const hint = /login failed/i.test(error)
       ? "The Gmail App Password was refused. Create a new one at myaccount.google.com/apppasswords and update GMAIL_APP_PASSWORD."
       : /GOOGLE_REFRESH_TOKEN|invalid_grant/.test(error)
-        ? "Gmail is not connected. Set GMAIL_USER and GMAIL_APP_PASSWORD (App Password)."
+        ? "The Google sign-in has expired. Run npm run gmail:connect, then update GOOGLE_REFRESH_TOKEN on Vercel and redeploy."
         : "Check the Gmail settings in the environment variables.";
     await sendOwner(`⚠️ Supplier emails are not being read.\n${hint}\n<i>${escapeHtml(error.slice(0, 200))}</i>`);
   } catch (err) {

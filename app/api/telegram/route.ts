@@ -8,7 +8,7 @@ import { addJudge, codeMatches, isJudgeChat, joinCode, removeJudge } from "@/lib
 import { escapeHtml } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300; // a long price list needs several seconds per product
 
 type TgUser = { id: number; username?: string; first_name?: string };
 type TgMessage = {
@@ -43,6 +43,11 @@ export async function POST(req: Request) {
     } catch (e) {
       console.error("telegram update failed", e);
       await audit("telegram_error", "system", { update_id: update.update_id, error: String(e) });
+      // The message is already marked as handled, so say it failed instead of staying silent.
+      const chat = update.message?.chat.id;
+      if (chat !== undefined && (isOwnerChat(chat) || (await isJudgeChat(chat)))) {
+        await sendOwner("⚠️ Something went wrong with that message. Nothing was changed. Please send it again.", {}, chat).catch(() => {});
+      }
     }
   });
   return Response.json({ ok: true });
@@ -90,7 +95,7 @@ async function feedPipeline(msg: TgMessage, chat: number) {
     const largest = [...msg.photo].sort((a, b) => (b.file_size ?? b.width) - (a.file_size ?? a.width))[0];
     const { base64 } = await downloadFile(largest.file_id);
     await sendOwner("📷 Reading the bill photo…", {}, chat);
-    await processSupplierInput({ kind: "image", base64, mime: "image/jpeg" }, "Telegram photo");
+    await processSupplierInput({ kind: "image", base64, mime: "image/jpeg" }, "Telegram photo", chat);
     return;
   }
 
@@ -100,10 +105,10 @@ async function feedPipeline(msg: TgMessage, chat: number) {
     if (mime === "application/pdf" || name.endsWith(".pdf")) {
       const { base64 } = await downloadFile(msg.document.file_id);
       await sendOwner("📄 Reading the PDF…", {}, chat);
-      await processSupplierInput({ kind: "pdf", base64 }, "Telegram PDF");
+      await processSupplierInput({ kind: "pdf", base64 }, "Telegram PDF", chat);
     } else if (mime.startsWith("image/")) {
       const { base64 } = await downloadFile(msg.document.file_id);
-      await processSupplierInput({ kind: "image", base64, mime }, "Telegram image file");
+      await processSupplierInput({ kind: "image", base64, mime }, "Telegram image file", chat);
     } else {
       await sendOwner("I can read text, photos and PDFs. That file type is not supported.", {}, chat);
     }
@@ -122,7 +127,7 @@ async function feedPipeline(msg: TgMessage, chat: number) {
       : "I do not know that command. Send a supplier price update as text, a photo or a PDF.", {}, chat);
     return;
   }
-  await processSupplierInput({ kind: "text", text }, "Telegram text");
+  await processSupplierInput({ kind: "text", text }, "Telegram text", chat);
 }
 
 const JUDGE_HELP =

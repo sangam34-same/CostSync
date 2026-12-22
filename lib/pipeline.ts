@@ -29,7 +29,12 @@ export type PipelineResult = {
   error?: string;
 };
 
-export async function processSupplierInput(input: SupplierInput, source: string): Promise<PipelineResult> {
+/** How many market searches run at once, so a long price list finishes inside the time limit. */
+const MARKET_BATCH = 5;
+
+/** `replyTo`: the chat that sent the message (a judge); notes about it go there. Default: the owner. */
+export async function processSupplierInput(input: SupplierInput, source: string, replyTo?: number): Promise<PipelineResult> {
+  const tell = (text: string) => sendOwner(text, {}, replyTo);
   const result: PipelineResult = { proposals: [], unchanged: [], unmatched: [], skipped: [] };
 
   let extraction, sourceText: string | null;
@@ -38,13 +43,13 @@ export async function processSupplierInput(input: SupplierInput, source: string)
   } catch (e) {
     result.error = String(e instanceof Error ? e.message : e);
     await audit("extract_failed", "agent", { source, error: result.error });
-    await sendOwner(`⚠️ Could not read the supplier ${escapeHtml(source)} message. Nothing was changed.\n<i>${escapeHtml(result.error.slice(0, 300))}</i>`);
+    await tell(`⚠️ Could not read the supplier ${escapeHtml(source)} message. Nothing was changed.\n<i>${escapeHtml(result.error.slice(0, 300))}</i>`);
     return result;
   }
   await audit("extracted", "agent", { source, supplier: extraction.supplier, items: extraction.items.length });
 
   if (extraction.items.length === 0) {
-    await sendOwner(`ℹ️ Read a ${escapeHtml(source)} message but found no price changes.`);
+    await tell(`ℹ️ Read a ${escapeHtml(source)} message but found no price changes.`);
     return result;
   }
 
@@ -57,6 +62,7 @@ export async function processSupplierInput(input: SupplierInput, source: string)
   const shopCurrency = settings.currency();
   const rates = settings.fxRates();
 
+  const work: { line: (typeof matched)[number]["line"]; product: (typeof matched)[number]["product"]; newCost: number }[] = [];
   for (const { line, product } of matched) {
     // Trust check: the number must be in the quoted line, and the line in the message.
     const check = verifyQuote(line, sourceText);
@@ -85,15 +91,27 @@ export async function processSupplierInput(input: SupplierInput, source: string)
       result.unchanged.push(product.sku);
       continue;
     }
+    work.push({ line, product, newCost });
+  }
 
+  const markets = new Map<string, MarketResult>();
+  const toCheck = [...new Map(work.map((w) => [w.product.sku, w.product])).values()];
+  for (let i = 0; i < toCheck.length; i += MARKET_BATCH) {
+    await Promise.all(
+      toCheck.slice(i, i + MARKET_BATCH).map(async (product) => {
+        try {
+          markets.set(product.sku, await checkMarket(product));
+        } catch (e) {
+          markets.set(product.sku, { source: "none", offers: [], lowest: null, note: `Market check failed: ${String(e).slice(0, 120)}` });
+        }
+      }),
+    );
+  }
+
+  for (const { line, product, newCost } of work) {
     // Keep today's margin when the cost moves (never below the minimum margin).
     const base = passOnPrice({ oldPrice: product.price, oldCost: product.cost, newCost, minMarginPct: product.minMarginPct, vatPct });
-    let market: MarketResult;
-    try {
-      market = await checkMarket(product);
-    } catch (e) {
-      market = { source: "none", offers: [], lowest: null, note: `Market check failed: ${String(e).slice(0, 120)}` };
-    }
+    const market = markets.get(product.sku)!;
     // Every option goes through the price guard: never below the minimum margin,
     // and under the lowest competitor whenever that margin allows it.
     const options = priceOptions({
@@ -154,15 +172,18 @@ export async function processSupplierInput(input: SupplierInput, source: string)
     result.proposals.push({ pendingId: pending.id, sku: product.sku, oldPrice: product.price, proposedPrice: proposed });
   }
 
+  if (result.unchanged.length) {
+    await tell(`ℹ️ Same cost as today, so no price change is needed: ${result.unchanged.map(escapeHtml).join(", ")}`);
+  }
   if (result.skipped.length) {
-    await sendOwner(
+    await tell(
       `🛑 ${result.skipped.length} line(s) failed a check and were not used:\n` +
         result.skipped.map((u) => `  • ${escapeHtml(u)}`).join("\n"),
     );
   }
   if (result.unmatched.length) {
     await audit("lines_unmatched", "agent", { source, count: result.unmatched.length });
-    await sendOwner(
+    await tell(
       `ℹ️ <b>Not in your catalogue</b> · ${result.unmatched.length === 1 ? "1 line" : `${result.unmatched.length} lines`} skipped, no price changed\n` +
         result.unmatched.map((u) => `  • ${escapeHtml(u)}`).join("\n") +
         `\n<i>Add the product in the owner panel if you want CostSync to track it.</i>`,

@@ -4,7 +4,7 @@ import { processSupplierInput } from "@/lib/pipeline";
 import { SAMPLE_SUPPLIER_EMAIL } from "@/lib/seed-data";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300; // a long price list needs several seconds per product
 
 const Body = z.object({ text: z.string().max(20_000).optional(), sample: z.boolean().optional() });
 

@@ -536,7 +536,11 @@ $('openCart').onclick=function(){openCart(true);};$('closeCart').onclick=functio
 $('scrim').onclick=function(){openCart(false);};
 function closeModal(){$('modal').classList.remove('on');}
 
-var wantCheckout=false, direct=null;
+var wantCheckout=false, direct=null, shown={};
+// Prices the shopper sees in the open form. The order is sent with these, so a price that changes
+// meanwhile is refused by the server instead of being charged silently.
+function orderKeys(){return (direct?[direct.sku]:Object.keys(state.cart)).filter(byId);}
+function notePrices(){shown={};orderKeys().forEach(function(k){shown[k]=byId(k).price;});if(direct&&$('bt'))$('bt').textContent=money(shown[direct.sku]*direct.qty);}
 // Buy now: order one product straight away. The cart is left untouched.
 function buyNow(sku){var p=byId(sku);if(!p||p.stock<=0)return;direct={sku:sku,qty:1};openCart(false);
   var go=function(){
@@ -565,21 +569,27 @@ function openCheckout(){
    '<div class="err" id="ferr" role="alert"></div>'+
    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="mc">Cancel</button><button class="btn primary" type="submit" id="mp">Place order</button></div></form>';
   $('mc').onclick=closeModal;
-  if(dp){var setQ=function(d){var q=direct.qty+d;if(q<1)return;if(q>dp.stock){toast('Only '+dp.stock+' of '+dp.name+' in stock');return;}direct.qty=q;$('bq').textContent=q;$('bt').textContent=money(dp.price*q);};
+  if(dp){var setQ=function(d){var q=direct.qty+d;if(q<1)return;if(q>dp.stock){toast('Only '+dp.stock+' of '+dp.name+' in stock');return;}direct.qty=q;$('bq').textContent=q;$('bt').textContent=money(shown[direct.sku]*q);};
     $('bq-').onclick=function(){setQ(-1);};$('bq+').onclick=function(){setQ(1);};}
   $('oform').onsubmit=function(ev){ev.preventDefault();placeOrder();};
+  notePrices();
   if(ME){$('fn').value=ME.name||'';$('fe').value=ME.email||'';$('fe').readOnly=true;}
   try{var sc=localStorage.getItem('gv2-coupon');if(sc&&promoActive())$('fc').value=sc;}catch(x){}
 }
+// Offer codes work once: do not fill in a used or refused one again.
+function forgetCoupon(){try{localStorage.removeItem('gv2-coupon');}catch(x){}}
 function placeOrder(){
   var btn=$('mp');btn.disabled=true;btn.textContent='Placing order';$('ferr').textContent='';
   var body={customer:{name:$('fn').value,email:$('fe').value,phone:$('fp').value,address:$('fa').value},
-    lines:(direct?[direct.sku]:Object.keys(state.cart)).map(function(k){var p=byId(k);return {sku:k,name:p.name,qty:direct?direct.qty:state.cart[k],listPrice:p.price};}),
+    lines:orderKeys().map(function(k){var p=byId(k);return {sku:k,name:p.name,qty:direct?direct.qty:state.cart[k],listPrice:shown[k]};}),
     payment:$('fpay').value==='bank'?'bank':'cod',coupon:$('fc').value.trim(),note:''};
   fetch(BASE+(CFG.orderPath||'/order'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json().catch(function(){return {ok:false,error:'The shop could not read the answer. Try again.'};});})
    .then(function(res){
-     if(!res||!res.ok){$('ferr').textContent=(res&&res.error)||'The order was not accepted.';btn.disabled=false;btn.textContent='Place order';return;}
+     if(!res||!res.ok){$('ferr').textContent=(res&&res.error)||'The order was not accepted.';btn.disabled=false;btn.textContent='Place order';
+       if(/code/i.test((res&&res.error)||''))forgetCoupon();
+       loadProducts(false).then(notePrices,notePrices);return;}
+     forgetCoupon();if(promoActive())fetchPromoCode();
      if(direct)direct=null;else state.cart={};saveCart();cart();loadProducts(false);
      var t=res.totals||{};
      $('mbody').innerHTML='<p style="margin:0"><b>Order '+esc(res.id)+' received.</b> The shop owner has been notified.</p>'+
@@ -618,7 +628,7 @@ $('pf').addEventListener('submit',function(e){e.preventDefault();var body={};
   var btn=$('pfBtn'),msg=$('pfMsg');btn.disabled=true;msg.textContent='Saving...';
   fetch(BASE+(CFG.productSavePath||'/product-save'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    .then(function(r){return r.json().catch(function(){return {ok:false,error:'Unexpected answer from the server.'};});})
-   .then(function(d){btn.disabled=false;if(d&&d.ok){msg.textContent=(d.updated?'Updated ':'Added ')+d.sku+'. It is live in the shop and CostSync now watches it.';$('pf').reset();loadProducts(false);}else msg.textContent=(d&&d.error)||'Could not save.';})
+   .then(function(d){btn.disabled=false;if(d&&d.ok){msg.textContent=(d.updated?'Updated ':'Added ')+d.sku+'. It is live in the shop and CostSync now watches it.';$('pf').reset();delete $('f_offerLabel').dataset.touched;loadProducts(false);}else msg.textContent=(d&&d.error)||'Could not save.';})
    .catch(function(){btn.disabled=false;msg.textContent='Cannot reach the shop server.';});});
 $('f_offerLabel').addEventListener('input',function(){this.dataset.touched='1';});
 $('refreshNow').onclick=function(){Promise.all([loadProducts(false),loadHistory()]).then(function(){toast('Refreshed');});};
@@ -797,8 +807,9 @@ $('goSeller').onclick=function(){openAuth('seller');};
 $('sellerApply').onclick=function(){$('sellerNoteErr').textContent='';applyForSeller('');};
 $('sellerNoteClose').onclick=closeAuth;
 $('goCustomer').onclick=function(){openAuth('in');};
-$('aClose').onclick=closeAuth;
-$('authModal').addEventListener('click',function(e){if(e.target===this)closeAuth();});
+function cancelAuth(){wantCheckout=false;closeAuth();}
+$('aClose').onclick=cancelAuth;
+$('authModal').addEventListener('click',function(e){if(e.target===this)cancelAuth();});
 Array.prototype.forEach.call($('authTabs').children,function(b){b.onclick=function(){setMode(b.dataset.tab);};});
 $('authForm').onsubmit=function(e){e.preventDefault();
   var email=$('aEmail').value.trim().toLowerCase(),pass=$('aPass').value,name=$('aName').value.trim(),btn=$('aSubmit');

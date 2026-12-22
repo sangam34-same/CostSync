@@ -4,8 +4,10 @@ import { db, schema } from "@/lib/db";
 import { isOwnerRequest, unauthorized } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { settings } from "@/lib/env";
+import { escapeHtml } from "@/lib/telegram";
 import { priceGuard } from "@/lib/decisions";
 import { lowestStoredPrice } from "@/lib/market";
+import { supersede } from "@/lib/pending";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,7 @@ const Body = z.object({
     z.string().regex(/^$|^[a-z0-9.-]+\.[a-z]{2,}$/, "Supplier email domain looks wrong, e.g. alnoortrading.ae").optional(),
   ),
   competitorPrices: optText(300),
-  imageUrl: z.preprocess((v) => (v === "" ? null : v), z.string().max(500).regex(/^(https?:\/\/|\/)/, "Photo link must start with https:// or /").nullish()),
+  imageUrl: z.preprocess((v) => (v === "" ? undefined : v), z.string().max(500).regex(/^(https?:\/\/|\/)/, "Photo link must start with https:// or /").nullish()),
   description: optText(2000),
   offerLabel: optText(40),
 });
@@ -97,11 +99,19 @@ export async function POST(req: Request) {
   let row;
   if (existing) {
     if (Object.keys(patch).length === 0 && !b.competitorPrices) return fail("Nothing to update. Fill at least one field.");
+    // A new price makes an old "Price drop" style label untrue, unless a label came with this save.
+    const priceMoved = patch.price !== undefined && Math.abs(patch.price - existing.price) >= 0.005;
+    const costMoved = patch.cost !== undefined && Math.abs(patch.cost - existing.cost) >= 0.005;
+    if (priceMoved && b.offerLabel === undefined) patch.offerLabel = null;
     [row] = await db()
       .update(schema.products)
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(schema.products.sku, b.sku))
       .returning();
+    // A waiting card was worked out from the old numbers: approving it would undo this edit.
+    if (priceMoved || costMoved) {
+      await supersede(b.sku, `⏱ ${escapeHtml(b.sku)} was edited in the owner panel, so this proposal no longer applies.`);
+    }
   } else {
     if (!patch.name || patch.price === undefined || patch.cost === undefined) {
       return fail("A new product needs a name, shop price and supplier cost.");

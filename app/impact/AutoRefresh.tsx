@@ -11,7 +11,7 @@ export default function AutoRefresh({ seconds = 20, renderedAt }: { seconds?: nu
     setTime(new Date(renderedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
   }, [renderedAt]);
   useEffect(() => {
-    const t = setInterval(() => router.refresh(), seconds * 1000);
+    const t = setInterval(() => { if (!document.hidden) router.refresh(); }, seconds * 1000);
     return () => clearInterval(t);
   }, [router, seconds]);
   // Keeps supplier email checked while judges watch this page (throttled on the server).

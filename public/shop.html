@@ -721,6 +721,7 @@ initPromo();
 /* keeps supplier email checked while the shop is open (throttled on the server) */
 function tick(){if(document.hidden)return;fetch(BASE+'/tick',{method:'POST'}).catch(function(){});}
 tick();setInterval(tick,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){loadProducts(false);tick();}});
 
 /* ---------- accounts ---------- */
 var ME; // undefined = checking, null = signed out, object = signed in
@@ -844,7 +845,7 @@ if(/[?&]login=/.test(location.search))setTimeout(function(){
 var renderGrid=render;render=function(){renderGrid();if(slideN)fillPosterPrices();};
 render();cart();drawOwner();route();setLive();loadMe();
 loadProducts(true);loadHistory();
-setInterval(function(){loadProducts(false);if(location.hash==='#owner')loadHistory();},Math.max(5,CFG.refreshSeconds||20)*1000);
+setInterval(function(){if(document.hidden)return;loadProducts(false);if(location.hash==='#owner')loadHistory();},Math.max(5,CFG.refreshSeconds||20)*1000);
 })();
 </script>
 </body>

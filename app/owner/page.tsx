@@ -105,8 +105,11 @@ export default function OwnerPanel() {
   useEffect(() => {
     if (!authed) return;
     refresh();
-    const t = setInterval(refresh, 10_000);
-    return () => clearInterval(t);
+    // A hidden tab stays quiet, so it does not keep the database awake.
+    const onShow = () => { if (!document.hidden) refresh(); };
+    const t = setInterval(onShow, 10_000);
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onShow); };
   }, [refresh, authed]);
 
   async function act(label: string, fn: () => Promise<{ ok: boolean; data: Record<string, unknown> }>, okText: (d: Record<string, unknown>) => string) {

@@ -114,6 +114,25 @@ export function supplierQuery(allow: string[], domains: string[]): string | null
   return senders.length ? `from:(${senders.join(" OR ")}) newer_than:2d` : null;
 }
 
+/** How far back the quick look goes. Several checks overlap, so a missed run or late mail is still seen. */
+export const PEEK_WINDOW_MINUTES = 10;
+
+/**
+ * The Gmail search for the quick look: the same mail as supplierQuery, but only the last minutes.
+ * Supplier domains live in the database, so with a fixed allowlist any new mail counts.
+ */
+export function peekQuery(allow: string[], now = Date.now()): string {
+  const after = `after:${Math.floor(now / 1000) - PEEK_WINDOW_MINUTES * 60}`;
+  return allow.includes(ANY_SENDER) ? `${supplierQuery(allow, [])} ${after}` : `-from:me ${after}`;
+}
+
+/** Asks Gmail (never the database) whether any mail worth a real check arrived in the last minutes. */
+export async function hasRecentMail(): Promise<boolean> {
+  const q = peekQuery(settings.supplierAllowlist());
+  const list = await gget<{ messages?: { id: string }[] }>(await accessToken(), `/messages?maxResults=1&q=${encodeURIComponent(q)}`);
+  return !!list.messages?.length;
+}
+
 /**
  * Lists recent supplier emails: from SUPPLIER_ALLOWLIST addresses or product supplier domains,
  * or, with SUPPLIER_ALLOWLIST=*, from anyone when the subject is about prices (demo mode, capped).

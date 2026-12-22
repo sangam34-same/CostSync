@@ -99,9 +99,9 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
    checked three ways: (a) **self-driving**: the shop, Impact and owner panel call `POST /api/store/tick` every
    30 seconds while open, a database claim lets at most one check run per 30-second window; (b) a daily
    Vercel cron as a safety net; (c) an external scheduler (cron-job.org), recommended, to
-   `POST https://YOUR-APP.vercel.app/api/cron/gmail?repeat=30` every minute with header
-   `Authorization: Bearer <CRON_SECRET>`. `?repeat=30` checks again 30 seconds later, so email is read
-   every 30 seconds. **Check email now** in `/owner` is the manual backup.
+   `POST https://YOUR-APP.vercel.app/api/cron/gmail` every minute with header
+   `Authorization: Bearer <CRON_SECRET>`. This check asks Gmail first and opens the database only when recent
+   mail matches (plus one full check each hour), so the free Neon and Vercel limits last all month. **Check email now** in `/owner` is the manual backup.
 6. `vercel.json` schedules the Friday report (Fridays 06:00 UTC).
 
 ## Routes

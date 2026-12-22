@@ -1,30 +1,20 @@
-import { after } from "next/server";
 import { isCron, isOwnerRequest, unauthorized } from "@/lib/auth";
-import { runEmailCheck } from "@/lib/mailcheck";
+import { runEmailCheck, runQuickCheck } from "@/lib/mailcheck";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Checks Gmail for new supplier emails. Called by the scheduler (Bearer CRON_SECRET, cron-job.org
- * every minute, Vercel once a day) or by the seller's "Check email now" button.
- * With ?repeat=30 it checks again 30 seconds after answering, so a once-a-minute scheduler
- * gives a check every 30 seconds.
+ * Checks Gmail for new supplier emails. The scheduler (Bearer CRON_SECRET, cron-job.org every
+ * minute) gets the quick check, which leaves the database asleep when there is no new mail.
+ * The seller's "Check email now" button and Vercel's daily run (?full=1) always check fully.
  */
 async function run(req: Request) {
-  if (!isCron(req) && !(await isOwnerRequest(req))) return unauthorized();
-  const first = await runEmailCheck();
-
-  const repeat = Number(new URL(req.url).searchParams.get("repeat"));
-  const again = first.ok && Number.isFinite(repeat) && repeat >= 10 && repeat <= 40;
-  if (again) {
-    // Runs after the response is sent; the function stays alive up to maxDuration.
-    after(async () => {
-      await new Promise((r) => setTimeout(r, repeat * 1000));
-      await runEmailCheck();
-    });
-  }
-  return Response.json({ ...first, nextCheckInSeconds: again ? repeat : null }, { status: first.ok ? 200 : 502 });
+  const cron = isCron(req);
+  if (!cron && !(await isOwnerRequest(req))) return unauthorized();
+  const full = !cron || new URL(req.url).searchParams.get("full") === "1";
+  const result = await (full ? runEmailCheck() : runQuickCheck());
+  return Response.json(result, { status: result.ok ? 200 : 502 });
 }
 
 export const GET = run;

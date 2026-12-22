@@ -5,7 +5,7 @@ Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm r
 ## One-time setup (about 10 minutes)
 1. **Owner account.** On the shop click **Seller login → Seller sign up**, use an email listed in
    `OWNER_EMAILS`, enter the 6-digit code from the email. You land in the owner panel.
-2. **Scheduler (optional but recommended).** cron-job.org → `POST https://costsync.vercel.app/api/cron/gmail?repeat=30`
+2. **Scheduler (optional but recommended).** cron-job.org → `POST https://costsync.vercel.app/api/cron/gmail`
    every minute, header `Authorization: Bearer <CRON_SECRET>`. Without it, email is still checked every
    30 seconds while any page (shop, Impact, owner panel) is open.
 3. **Telegram.** The bot token and chat id are set; message the bot once so it can reach you.

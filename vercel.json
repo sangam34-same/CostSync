@@ -5,7 +5,7 @@
       "schedule": "0 6 * * 5"
     },
     {
-      "path": "/api/cron/gmail",
+      "path": "/api/cron/gmail?full=1",
       "schedule": "0 5 * * *"
     },
     {

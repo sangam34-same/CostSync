@@ -13,7 +13,7 @@ export default function Judges() {
   }, []);
   useEffect(() => {
     load();
-    const t = setInterval(load, 20000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 20000);
     return () => clearInterval(t);
   }, [load]);
 

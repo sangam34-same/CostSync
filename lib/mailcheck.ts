@@ -7,7 +7,7 @@ import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { classifyEmail, shouldProcess } from "./classify";
 import { escapeHtml, sendOwner } from "./telegram";
 import { db, schema } from "./db";
-import { listSupplierEmails } from "./gmail";
+import { hasRecentMail, listSupplierEmails } from "./gmail";
 import { imapReady, listSupplierEmailsImap } from "./imap";
 import { claimMessage } from "./processed";
 import { processSupplierInput } from "./pipeline";
@@ -19,6 +19,23 @@ import { env } from "./env";
 export const mailConfigured = () => imapReady() || (!!env("GOOGLE_REFRESH_TOKEN") && !!env("GOOGLE_CLIENT_ID"));
 
 export type CheckResult = { ok: boolean; expired: number; emails: number; skipped: number; proposals: number; error?: string };
+
+/**
+ * The every-minute check. It asks Gmail first and touches the database only when recent mail
+ * matches, so the free database can sleep in between. In the first minute of each hour it always
+ * runs the full check, which also expires old proposals and picks up anything missed.
+ */
+export async function runQuickCheck(now = new Date()): Promise<CheckResult & { idle?: boolean }> {
+  if (now.getUTCMinutes() !== 0 && !imapReady()) {
+    try {
+      if (!(await hasRecentMail())) return { ok: true, idle: true, expired: 0, emails: 0, skipped: 0, proposals: 0 };
+    } catch (e) {
+      // Let the full check hit the same problem: it records it and alerts the owner.
+      console.error("gmail quick look failed", e);
+    }
+  }
+  return runEmailCheck();
+}
 
 export async function runEmailCheck(): Promise<CheckResult> {
   const expired = await expireOld();

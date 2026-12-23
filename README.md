@@ -19,23 +19,50 @@ supplier email / Telegram / WhatsApp / pasted text
   → AI reads the prices (text, photo or PDF)                                (lib/extract.ts, lib/ai.ts)
   → trust checks: every number must appear in the quoted line of the message (lib/verify.ts)
   → match products, convert currency, compute prices                        (lib/match.ts, lib/pricing.ts)
-  → competitor prices (Google Shopping via Serper)                          (lib/market.ts)
+  → market price of similar products (Google Shopping via Serper)           (lib/market.ts)
   → price guard: never below the minimum margin, under rivals when possible (lib/decisions.ts)
   → approval card on Telegram: updated price, market price, buttons to approve either   (lib/telegram.ts)
   → owner taps → shop price changes in one SQL statement                    (lib/pending.ts)
 ```
 
+## The approval card
+
+A plain Telegram message with only what the owner needs to decide (example):
+
+```
+Wireless Headphones · ELX-1005
+Supplier cost: $178.56 → $187.49 (▲ 5%)
+Shop price now: $249.99
+
+💰 Updated price: $262.99 · 28.7% margin
+📊 Market price: $302.65 · 6 similar, $195.21 to $399.00
+
+[ ✓ Approve $262.99 ]
+[ Market $302.99 ] [ Keep $249.99 ]
+[ Decline ]
+```
+
+Example sellers and the supplier's exact line are in a fold-out section below. After a tap, the card
+becomes a short receipt.
+
+**How the market price is found.** The search asks for the product near its current shop price. Used
+items, cases, bundles, other sizes and offers outside 60% to 160% of the shop price are dropped. The
+market price is the middle (median) price of what is left, and needs at least 3 similar offers;
+otherwise the card says that too few or none were found.
+
 ## Rules the code enforces
 
 - **No price changes without the owner.** Each Telegram card (or the owner panel) offers:
-  - **Approve**: the recommended price. Cost up: the price moves in proportion, keeping today's margin.
+  - **Approve**: the updated price. Cost up: the price moves in proportion, keeping today's margin.
     Cost down: the price drops by exactly the saving, keeping today's profit per unit.
-  - **Split**: halfway between today's price and the recommended one.
-  - **Keep**: today's price stays; only the stored cost is updated.
+  - **Market**: the market price. Offered only when it keeps the minimum margin; otherwise the card says why not.
+  - **Split**: halfway between today's price and the updated one. On Telegram it takes the place of Market
+    when there is no market option; the owner panel always has it.
+  - **Keep**: today's price stays (raised only if it would break the minimum margin); the stored cost is updated.
   - **Decline**: nothing changes, not even the stored cost.
 - **Profit first, then competitors.** No option is ever below the product's minimum margin; when the
-  margin allows, the price is set just under the cheapest competitor. The card shows margin, the change
-  in monthly profit, and where the price sits against rivals.
+  margin allows, Approve, Split and Keep stay just under the cheapest similar offer found. Market is the
+  exception: it is the typical price, so it can be above the cheapest one.
 - **The AI only reads.** All arithmetic is in `lib/pricing.ts`, `lib/decisions.ts` and `lib/psychology.ts`.
   A price is used only if it appears in the exact line the AI quotes, and that line is in the message.
 - **One decision per card.** The decision, product update, price history and audit row are one SQL
@@ -102,7 +129,7 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
    `POST https://YOUR-APP.vercel.app/api/cron/gmail` every minute with header
    `Authorization: Bearer <CRON_SECRET>`. This check asks Gmail first and opens the database only when recent
    mail matches (plus one full check each hour), so the free Neon and Vercel limits last all month. **Check email now** in `/owner` is the manual backup.
-6. `vercel.json` schedules the Friday report (Fridays 06:00 UTC).
+6. `vercel.json` also schedules the daily summary (18:00 UTC) and the Friday report (Fridays 06:00 UTC).
 
 ## Routes
 
@@ -114,9 +141,9 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
 | `POST /api/seller/apply` | signed-in, email-verified user | files a seller request; the owner decides |
 | `GET/POST /api/owner/sellers` | seller | approve, decline or remove seller access |
 | `POST /api/store/product-save`, `GET/POST /api/owner/pending`, `POST /api/owner/reset`, `POST /api/ingest/email` | seller | seller session (or `x-owner-key` for scripts) |
-| `POST /api/telegram` | Telegram | `x-telegram-bot-api-secret-token`; only `OWNER_CHAT_ID` may send files or press buttons |
+| `POST /api/telegram` | Telegram | `x-telegram-bot-api-secret-token`; only `OWNER_CHAT_ID` and joined demo judges may send files or press buttons |
 | `GET/POST /api/whatsapp` | Meta | verify token; `X-Hub-Signature-256`; sender in `WHATSAPP_ALLOWED_NUMBERS` |
-| `GET/POST /api/cron/gmail`, `GET /api/cron/friday-report` | scheduler or seller | `Authorization: Bearer CRON_SECRET` or seller session |
+| `GET/POST /api/cron/gmail`, `GET /api/cron/friday-report`, `GET /api/cron/daily-summary` | scheduler or seller | `Authorization: Bearer CRON_SECRET` or seller session |
 
 ## Layout
 
@@ -129,20 +156,21 @@ lib/gmail.ts       Gmail API reader (OAuth) · lib/imap.ts Gmail IMAP reader (Ap
 lib/promo.ts       one-time offer codes · lib/auth-server.ts accounts (Neon Auth)
 lib/               ai, extract, verify, match, pricing, psychology, decisions, market, checkout, telegram, pending, audit, db, schema
 scripts/           seed, gmail-connect, gmail-test, gmail-watch
-tests/             unit tests for the pure functions
+tests/             unit tests (`npm test`)
 ```
 
 ## Notes
 
 - Models are set by `TEXT_MODEL`, `VISION_MODEL` and `BACKUP_MODEL` (Groq first, Gemini as backup and for
   scanned PDFs). If a model is retired, change the setting; no code change is needed.
-- Demo product names are generic (for example "Nova X Smartphone"), so live competitor search matches
-  few listings. Real product names match well; stored competitor prices can be entered in the product form.
-- Seed costs are demo values. Set real costs in Owner view or in `lib/seed-data.ts`.
+- Invented product names (for example "Nova X Smartphone") have no similar listings, so their card shows no
+  market price. General names ("Soundbar") and real product names match well.
+- The products, supplier costs and monthly sales figures are demo data. Demo prices were set in December 2026,
+  near the market price where enough similar products were found. Set real costs in Owner view or in `lib/seed-data.ts`.
 - Login emails use Neon's shared sender (fine for a demo); production should use your own SMTP.
 - The in-memory rate limit is per server instance: it slows abuse but is not a global limit.
 - WhatsApp handles text only. Use Telegram or email for photos and PDFs.
 
 ## Demo judges on Telegram
 
-Set `JUDGE_JOIN_CODE`. A judge opens the bot and sends `/join <code>`; from then on they receive every approval card and can tap Approve / Split / Keep / Decline, or send supplier texts, photos and PDFs like the owner (notices with customer details, the daily summary and the owner panel stay owner-only). Their decisions change the demo shop and are logged as `judge @name`. The owner sees the code and the list in Owner panel → Tools and can remove judges (or all of them) there. Leave the code empty to switch it off.
+Set `JUDGE_JOIN_CODE`. A judge opens the bot and sends `/join <code>`; from then on they receive every approval card and can tap its buttons, or send supplier texts, photos and PDFs like the owner (notices with customer details, the daily summary and the owner panel stay owner-only). Their decisions change the demo shop and are logged as `judge @name`. The owner sees the code and the list in Owner panel → Tools and can remove judges (or all of them) there. Leave the code empty to switch it off.

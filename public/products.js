@@ -52,7 +52,7 @@ window.PRODUCTS = [
   "img": "img/06-wireless-earbuds.jpg",
   "cat": "Audio",
   "spec": "Bluetooth 5.3, charging case",
-  "price": 59.99,
+  "price": 48.99,
   "stock": 67
  },
  {
@@ -61,7 +61,7 @@ window.PRODUCTS = [
   "img": "img/07-smart-tv.jpg",
   "cat": "TV, camera & video",
   "spec": "4K, HDR, built-in apps",
-  "price": 399.99,
+  "price": 338.99,
   "stock": 74
  },
  {
@@ -79,7 +79,7 @@ window.PRODUCTS = [
   "img": "img/09-bluetooth-speaker.webp",
   "cat": "Audio",
   "spec": "Waterproof, 12 h playtime",
-  "price": 79.99,
+  "price": 63.99,
   "stock": 28
  },
  {
@@ -88,7 +88,7 @@ window.PRODUCTS = [
   "img": "img/10-mechanical-keyboard.webp",
   "cat": "Computers",
   "spec": "Hot-swap switches, RGB",
-  "price": 79.99,
+  "price": 64.99,
   "stock": 35
  },
  {
@@ -97,7 +97,7 @@ window.PRODUCTS = [
   "img": "img/11-wireless-mouse.jpg",
   "cat": "Computers",
   "spec": "Ergonomic, 2.4 GHz",
-  "price": 29.99,
+  "price": 24.99,
   "stock": 42
  },
  {
@@ -106,7 +106,7 @@ window.PRODUCTS = [
   "img": "img/12-computer-monitor.png",
   "cat": "Computers",
   "spec": "IPS, 60 Hz, USB-C",
-  "price": 349.99,
+  "price": 272.99,
   "stock": 49
  },
  {
@@ -124,7 +124,7 @@ window.PRODUCTS = [
   "img": "img/14-drone.jpg",
   "cat": "TV, camera & video",
   "spec": "4K video, 30 min flight",
-  "price": 449.99,
+  "price": 324.99,
   "stock": 63
  },
  {
@@ -142,7 +142,7 @@ window.PRODUCTS = [
   "img": "img/16-wifi-router.jpg",
   "cat": "Networking & power",
   "spec": "Dual band, 4 antennas",
-  "price": 79.99,
+  "price": 68.99,
   "stock": 77
  },
  {
@@ -151,7 +151,7 @@ window.PRODUCTS = [
   "img": "img/17-power-bank.jpg",
   "cat": "Networking & power",
   "spec": "65 W fast charge",
-  "price": 59.99,
+  "price": 65.99,
   "stock": 84
  },
  {
@@ -160,7 +160,7 @@ window.PRODUCTS = [
   "img": "img/18-smart-speaker.jpg",
   "cat": "Smart home",
   "spec": "Voice assistant, room fill sound",
-  "price": 49.99,
+  "price": 39.99,
   "stock": 31
  },
  {
@@ -169,7 +169,7 @@ window.PRODUCTS = [
   "img": "img/19-webcam.webp",
   "cat": "Computers",
   "spec": "1080p, auto focus, mic",
-  "price": 59.99,
+  "price": 54.99,
   "stock": 38
  },
  {
@@ -178,7 +178,7 @@ window.PRODUCTS = [
   "img": "img/20-external-hard-drive.jpg",
   "cat": "PC parts & storage",
   "spec": "USB 3.0 portable",
-  "price": 69.99,
+  "price": 74.99,
   "stock": 45
  },
  {
@@ -187,7 +187,7 @@ window.PRODUCTS = [
   "img": "img/21-ssd-drive.jpg",
   "cat": "PC parts & storage",
   "spec": "NVMe, 3500 MB/s read",
-  "price": 79.99,
+  "price": 93.99,
   "stock": 52
  },
  {
@@ -196,7 +196,7 @@ window.PRODUCTS = [
   "img": "img/22-graphics-card.webp",
   "cat": "PC parts & storage",
   "spec": "12 GB, triple fan",
-  "price": 449.99,
+  "price": 489.99,
   "stock": 59
  },
  {
@@ -214,7 +214,7 @@ window.PRODUCTS = [
   "img": "img/24-motherboard.jpg",
   "cat": "PC parts & storage",
   "spec": "ATX, DDR5, Wi-Fi",
-  "price": 199.99,
+  "price": 219.99,
   "stock": 73
  },
  {
@@ -241,7 +241,7 @@ window.PRODUCTS = [
   "img": "img/27-vr-headset.jpg",
   "cat": "Gaming",
   "spec": "Standalone, 128 GB",
-  "price": 299.99,
+  "price": 350.99,
   "stock": 34
  },
  {
@@ -250,7 +250,7 @@ window.PRODUCTS = [
   "img": "img/28-fitness-tracker.jpg",
   "cat": "Phones & wearables",
   "spec": "Heart rate, sleep, 14 days",
-  "price": 49.99,
+  "price": 40.99,
   "stock": 41
  },
  {
@@ -259,7 +259,7 @@ window.PRODUCTS = [
   "img": "img/29-projector.webp",
   "cat": "TV, camera & video",
   "spec": "Full HD, 3000 lumens",
-  "price": 249.99,
+  "price": 219.99,
   "stock": 48
  },
  {
@@ -268,7 +268,7 @@ window.PRODUCTS = [
   "img": "img/30-soundbar.jpg",
   "cat": "Audio",
   "spec": "2.1 channel with subwoofer",
-  "price": 179.99,
+  "price": 164.99,
   "stock": 55
  },
  {
@@ -286,7 +286,7 @@ window.PRODUCTS = [
   "img": "img/32-robot-vacuum-cleaner.jpg",
   "cat": "Smart home",
   "spec": "Mapping, app control",
-  "price": 299.99,
+  "price": 286.99,
   "stock": 69
  },
  {

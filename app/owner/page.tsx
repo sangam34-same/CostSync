@@ -47,13 +47,14 @@ const TABS: [Tab, string][] = [
 type Audit = { id: number; ts: string; event: string; sku: string | null; actor: string; details: unknown };
 
 type Tab = "overview" | "approvals" | "products" | "history" | "team" | "tools";
-type Seller = { email: string; name: string; business: string; status: "pending" | "approved" | "declined"; requestedAt: string; decidedBy: string | null };
-type Me = { name: string; email: string; isOwner: boolean; emailVerified: boolean } | null;
+type Seller = { email: string; name: string; business: string; status: "pending" | "approved" | "judge" | "declined"; requestedAt: string; decidedBy: string | null };
+type Me = { name: string; email: string; isOwner: boolean; isJudge: boolean; emailVerified: boolean } | null;
 
 export default function OwnerPanel() {
   // undefined = still checking, null = signed out
   const [me, setMe] = useState<Me | undefined>(undefined);
-  const authed = !!me?.isOwner;
+  const judge = !!me?.isJudge;
+  const authed = !!me?.isOwner || judge;
   const [pending, setPending] = useState<Pending[]>([]);
   const [tab, setTab] = useState<Tab>("overview");
   const [dash, setDash] = useState<Dashboard | null>(null);
@@ -72,7 +73,7 @@ export default function OwnerPanel() {
       credentials: "same-origin",
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401) setMe((m) => (m ? { ...m, isOwner: false } : m));
+    if (res.status === 401) setMe((m) => (m ? { ...m, isOwner: false, isJudge: false } : m));
     return { ok: res.ok, status: res.status, data };
   }, []);
 
@@ -84,9 +85,10 @@ export default function OwnerPanel() {
     }
     const dr = await call("/api/owner/insights");
     if (dr.ok) setDash(dr.data as Dashboard);
+    if (judge) return;
     const sr = await call("/api/owner/sellers");
     if (sr.ok) setSellers(sr.data.sellers);
-  }, [call]);
+  }, [call, judge]);
 
   useEffect(() => {
     fetch("/api/me", { cache: "no-store" })
@@ -127,7 +129,7 @@ export default function OwnerPanel() {
     refresh();
   }
 
-  function decideSeller(email: string, action: "approve" | "decline" | "revoke", doneText: string) {
+  function decideSeller(email: string, action: "approve" | "judge" | "decline" | "revoke", doneText: string) {
     return act("seller-" + email, () => call("/api/owner/sellers", { method: "POST", body: JSON.stringify({ email, action }) }), () => doneText);
   }
 
@@ -170,7 +172,7 @@ export default function OwnerPanel() {
       <div className="back-row" style={{ paddingTop: 0, marginBottom: 14 }}><BackButton /></div>
       <header className="top">
         <img src="/img/gulfvolt-logo@2x.png" alt="Gulf Volt" style={{ height: 40, width: "auto", display: "block", marginBottom: 12 }} />
-        <h1>Owner panel</h1>
+        <h1>Owner panel{judge && <span className="pill" style={{ marginLeft: 10, verticalAlign: "middle" }}>Judge access</span>}</h1>
         <div className="row">
           <a href="/">Shop</a>
           <a href="/impact">Impact</a>
@@ -189,10 +191,11 @@ export default function OwnerPanel() {
         </button>
         <span className="muted">Supplier email is also checked automatically every 10 seconds while this page is open.</span>
       </div>
+      {judge && <p className="muted">You can review and approve prices, check email and paste a supplier message. Names and email addresses are hidden, and product edits and settings are for the owner.</p>}
       {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
 
       <nav className="od-tabs" role="tablist" aria-label="Owner panel sections">
-        {TABS.map(([id, label]) => (
+        {TABS.filter(([id]) => !judge || id !== "team").map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={`od-tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
             {label}
             {id === "approvals" && pending.length > 0 && <span className="od-n">{pending.length}</span>}
@@ -268,10 +271,10 @@ export default function OwnerPanel() {
 
       {tab === "products" && dash && (
         <ProductsTab d={dash} open={openSku} setOpen={setOpenSku}>
-          <section className="card">
+          {!judge && <section className="card">
             <h2>Add or update a product</h2>
             <ProductForm onSave={(body) => act("save", () => call("/api/store/product-save", { method: "POST", body: JSON.stringify(body) }), () => "Product saved. It shows in the shop within 20 seconds.")} />
-          </section>
+          </section>}
         </ProductsTab>
       )}
 
@@ -298,11 +301,11 @@ export default function OwnerPanel() {
         </HistoryTab>
       )}
 
-      {tab === "team" && (
+      {tab === "team" && !judge && (
         <>
       <section className="card">
         <h2>Seller requests ({sellers.filter((x) => x.status === "pending").length} waiting)</h2>
-        <p className="muted">People who signed up as sellers. Approved sellers can open this panel, approve prices and edit products, so approve only people you trust.</p>
+        <p className="muted">People who signed up as sellers. Approved sellers can open this panel, approve prices and edit products, so approve only people you trust. <b>Judge access</b> is limited: they can use the dashboard and decide on prices, but not see names or emails, edit products or manage people.</p>
         {sellers.length === 0 ? (
           <p className="muted">No requests yet. Share <b>/?signup=seller</b> with someone who should get access.</p>
         ) : (
@@ -314,16 +317,19 @@ export default function OwnerPanel() {
                   <td><b>{x.name || x.email}</b><div className="muted">{x.email}</div></td>
                   <td>{x.business || "-"}</td>
                   <td className="muted">{new Date(x.requestedAt).toLocaleString()}</td>
-                  <td>{x.status === "pending" ? "Waiting" : x.status === "approved" ? "Approved" : "Declined"}{x.decidedBy ? <div className="muted">by {x.decidedBy}</div> : null}</td>
+                  <td>{x.status === "pending" ? "Waiting" : x.status === "approved" ? "Approved" : x.status === "judge" ? "Judge access" : "Declined"}{x.decidedBy ? <div className="muted">by {x.decidedBy}</div> : null}</td>
                   <td>
                     <div className="row">
                       {x.status !== "approved" && (
-                        <button className="good" disabled={!!busy} onClick={() => decideSeller(x.email, "approve", `${x.email} can now use the seller portal.`)}>Approve</button>
+                        <button className="good" disabled={!!busy} onClick={() => decideSeller(x.email, "approve", `${x.email} can now use the seller portal.`)}>{x.status === "judge" ? "Give full access" : "Approve"}</button>
+                      )}
+                      {x.status !== "judge" && (
+                        <button className="primary" disabled={!!busy} onClick={() => decideSeller(x.email, "judge", `${x.email} now has limited judge access.`)}>Judge access</button>
                       )}
                       {x.status === "pending" && (
                         <button disabled={!!busy} onClick={() => decideSeller(x.email, "decline", `${x.email} was declined.`)}>Decline</button>
                       )}
-                      {x.status === "approved" && (
+                      {(x.status === "approved" || x.status === "judge") && (
                         <button disabled={!!busy} onClick={() => decideSeller(x.email, "revoke", `Access removed for ${x.email}.`)}>Remove access</button>
                       )}
                     </div>
@@ -339,9 +345,9 @@ export default function OwnerPanel() {
         </>
       )}
 
-      {tab === "tools" && <Judges />}
+      {tab === "tools" && !judge && <Judges />}
 
-      {tab === "tools" && (
+      {tab === "tools" && !judge && (
         <section className="card" style={{ marginBottom: 16 }}>
           <h2>Daily summary on Telegram</h2>
           <p className="muted">Every evening (about 18:00 UTC) you get one message with today&apos;s profit, orders, proposals waiting, low stock and the best seller.</p>

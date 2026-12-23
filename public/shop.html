@@ -753,6 +753,7 @@ function loadMe(){return fetch('/api/me',{cache:'no-store',credentials:'same-ori
 function paintAccount(){
   var signed=!!ME; $('loginBtn').hidden=signed; $('acct').hidden=!signed; $('sellerBtn').hidden=signed;
   var owner=!!(ME&&ME.isOwner); $('navOwner').hidden=!owner; $('acctPanel').hidden=!owner;$('acctImpact').hidden=!owner;
+  if(ME&&ME.isJudge){$('acctPanel').hidden=false;$('acctImpact').hidden=false;}
   if(signed){var first=(ME.name||ME.email).split(' ')[0];$('acctName').innerHTML='';$('acctName').appendChild(document.createTextNode(first));
     if(owner){var t=document.createElement('span');t.className='tag-owner';t.textContent='Owner';$('acctName').appendChild(t);}
     $('acctFull').textContent=ME.name||'';$('acctEmail').textContent=ME.email;}
@@ -779,7 +780,7 @@ function showCode(email){pendingEmail=email;$('authTabs').hidden=true;$('codeTo'
 function signedIn(){var seller=authMode==='seller'||authMode==='sellerup';
   loadMe().then(function(){
     // The seller account always lands on its dashboard, whichever tab was used to log in.
-    if(ME&&ME.isOwner){closeAuth();toast('Opening your dashboard…');location.replace('/owner');return;}
+    if(ME&&(ME.isOwner||ME.isJudge)){closeAuth();toast('Opening your dashboard…');location.replace('/owner');return;}
     if(seller){showSellerNote();return;}
     if(wantCheckout){wantCheckout=false;closeAuth();openCheckout();return;}
     closeAuth();toast('Welcome'+(ME&&ME.name?', '+ME.name.split(' ')[0]:'')+'!');});}
@@ -802,7 +803,7 @@ function paintSellerNote(){var st=ME&&ME.sellerStatus,first=ME&&ME.name?ME.name.
     :'This account is a customer account and does not have seller access yet. Request access and the shop owner will review it.';
   $('sellerApply').hidden=!!st;}
 $('loginBtn').onclick=function(){openAuth('in');};
-$('sellerBtn').onclick=function(e){e.preventDefault();if(ME&&ME.isOwner){location.href='/owner';return;}openAuth('seller');};
+$('sellerBtn').onclick=function(e){e.preventDefault();if(ME&&(ME.isOwner||ME.isJudge)){location.href='/owner';return;}openAuth('seller');};
 $('goSeller').onclick=function(){openAuth('seller');};
 $('sellerApply').onclick=function(){$('sellerNoteErr').textContent='';applyForSeller('');};
 $('sellerNoteClose').onclick=closeAuth;
@@ -847,10 +848,10 @@ $('cResend').onclick=function(){authPost('/email-otp/send-verification-otp',{ema
 $('acctBtn').onclick=function(e){e.stopPropagation();var m=$('acctMenu');m.hidden=!m.hidden;this.setAttribute('aria-expanded',String(!m.hidden));};
 document.addEventListener('click',function(e){if(!$('acct').contains(e.target))$('acctMenu').hidden=true;});
 $('logoutBtn').onclick=function(){authPost('/sign-out',{}).then(function(){ME=null;$('acctMenu').hidden=true;if(location.hash==='#owner')location.hash='shop';paintAccount();toast('Logged out');});};
-if(/[?&]signup=seller/.test(location.search))setTimeout(function(){if(ME&&ME.isOwner){location.href='/owner';return;}if(!ME||!ME.isOwner)openAuth('sellerup');},500);
+if(/[?&]signup=seller/.test(location.search))setTimeout(function(){if(ME&&(ME.isOwner||ME.isJudge)){location.href='/owner';return;}openAuth('sellerup');},500);
 if(/[?&]login=/.test(location.search))setTimeout(function(){
   var seller=/[?&]login=(seller|owner)/.test(location.search);
-  if(seller&&ME&&ME.isOwner){location.href='/owner';return;}
+  if(seller&&ME&&(ME.isOwner||ME.isJudge)){location.href='/owner';return;}
   if(!ME||seller)openAuth(seller?'seller':'in');},500);
 
 var renderGrid=render;render=function(){renderGrid();if(slideN)fillPosterPrices();};

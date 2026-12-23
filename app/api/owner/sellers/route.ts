@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   return Response.json({ sellers: rows.map((r) => ({ ...r, requestedAt: r.requestedAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null })) });
 }
 
-const Body = z.object({ email: z.string().trim().email(), action: z.enum(["approve", "decline", "revoke"]) });
+const Body = z.object({ email: z.string().trim().email(), action: z.enum(["approve", "judge", "decline", "revoke"]) });
 
 export async function POST(req: Request) {
   if (!(await isOwnerRequest(req))) return unauthorized();

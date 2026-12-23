@@ -86,3 +86,13 @@ export async function isOwnerRequest(req: Request, bodyKey?: string | null): Pro
   const { currentUser } = await import("./auth-server");
   return !!(await currentUser())?.isOwner;
 }
+
+/**
+ * For the few routes a demo judge may use too: the dashboard, price decisions, checking email and
+ * pasting a supplier message. Every other seller route uses isOwnerRequest, which refuses judges.
+ */
+export async function panelRole(req: Request): Promise<"owner" | "judge" | null> {
+  if (await isOwnerRequest(req)) return "owner";
+  const { currentUser } = await import("./auth-server");
+  return (await currentUser())?.isJudge ? "judge" : null;
+}

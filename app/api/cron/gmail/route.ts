@@ -1,4 +1,4 @@
-import { isCron, isOwnerRequest, unauthorized } from "@/lib/auth";
+import { isCron, panelRole, rateLimited, tooMany, unauthorized } from "@/lib/auth";
 import { runEmailCheck, runQuickCheck } from "@/lib/mailcheck";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +11,13 @@ export const maxDuration = 300; // a long price list needs several seconds per p
  */
 async function run(req: Request) {
   const cron = isCron(req);
-  if (!cron && !(await isOwnerRequest(req))) return unauthorized();
+  const role = cron ? "cron" : await panelRole(req);
+  if (!role) return unauthorized();
+  if (role === "judge" && rateLimited(req, 10, 60_000, "judge-gmail")) return tooMany();
   const full = !cron || new URL(req.url).searchParams.get("full") === "1";
   const result = await (full ? runEmailCheck() : runQuickCheck());
+  // Counts only for a judge: an error text can describe the mailbox setup.
+  if (role === "judge" && !result.ok) return Response.json({ ok: false, error: "Email could not be checked just now." }, { status: 502 });
   return Response.json(result, { status: result.ok ? 200 : 502 });
 }
 

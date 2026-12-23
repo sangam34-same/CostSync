@@ -1,14 +1,17 @@
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import { isOwnerRequest, unauthorized } from "@/lib/auth";
+import { panelRole, unauthorized } from "@/lib/auth";
+import { judgeAudit, judgeRow } from "@/lib/judge-view";
 import { decide } from "@/lib/pipeline";
 
 export const dynamic = "force-dynamic";
 
-/** Owner only: pending proposals, recent decisions and the audit log for the owner panel. */
+/** Owner, or a demo judge without private details: pending proposals, recent decisions and the audit log for the owner panel. */
 export async function GET(req: Request) {
-  if (!(await isOwnerRequest(req))) return unauthorized();
+  const role = await panelRole(req);
+  if (!role) return unauthorized();
+  const judge = role === "judge";
   const pc = schema.pendingChanges;
   const [pending, recent, auditRows] = await Promise.all([
     db()
@@ -21,19 +24,20 @@ export async function GET(req: Request) {
     db().select().from(schema.auditLog).orderBy(desc(schema.auditLog.ts)).limit(30),
   ]);
   return Response.json({
-    pending: pending.map((r) => ({ ...r.change, name: r.name })),
-    recent,
-    audit: auditRows,
+    pending: pending.map((r) => ({ ...(judge ? judgeRow(r.change) : r.change), name: r.name })),
+    recent: judge ? recent.map(judgeRow) : recent,
+    audit: judge ? auditRows.map(judgeAudit) : auditRows,
   });
 }
 
 const Decision = z.object({ id: z.string().min(4).max(32), action: z.enum(["pass", "market", "split", "absorb", "reject"]) });
 
-/** Owner only: pass on, split, absorb or reject from the website (same transaction as Telegram). */
+/** Owner or demo judge: pass on, split, absorb or reject from the website (same transaction as Telegram). */
 export async function POST(req: Request) {
-  if (!(await isOwnerRequest(req))) return unauthorized();
+  const role = await panelRole(req);
+  if (!role) return unauthorized();
   const parsed = Decision.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalid body" }, { status: 400 });
-  const res = await decide(parsed.data.id, parsed.data.action, "owner panel");
+  const res = await decide(parsed.data.id, parsed.data.action, role === "judge" ? "judge login" : "owner panel");
   return Response.json(res, { status: res.ok ? 200 : 409 });
 }

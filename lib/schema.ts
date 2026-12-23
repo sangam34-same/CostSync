@@ -149,7 +149,7 @@ export const sellerAccess = pgTable("seller_access", {
   email: text("email").primaryKey(),
   name: text("name").notNull().default(""),
   business: text("business").notNull().default(""),
-  status: text("status").notNull().default("pending"), // pending | approved | declined
+  status: text("status").notNull().default("pending"), // pending | approved | judge | declined
   requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   decidedBy: text("decided_by"),

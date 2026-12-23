@@ -1,13 +1,14 @@
 /**
  * Seller sign-up with owner approval. Anyone can ask for seller access; only an approved (or
  * OWNER_EMAILS) account gets the seller portal. Seller access can change prices and reset data,
- * so a sign-up alone never grants it.
+ * so a sign-up alone never grants it. "judge" is a limited login for demo judges: the dashboard and
+ * price decisions, without private details, product edits, team, reset or reports (lib/judge-view.ts).
  */
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import { env } from "./env";
 
-export type SellerStatus = "pending" | "approved" | "declined";
+export type SellerStatus = "pending" | "approved" | "judge" | "declined";
 
 export const ownerEmails = () =>
   (env("OWNER_EMAILS") ?? "")
@@ -39,10 +40,10 @@ export async function listSellers() {
   return db().select().from(schema.sellerAccess).orderBy(desc(schema.sellerAccess.requestedAt)).limit(100);
 }
 
-export async function decideSeller(email: string, action: "approve" | "decline" | "revoke", actor: string) {
+export async function decideSeller(email: string, action: "approve" | "judge" | "decline" | "revoke", actor: string) {
   const e = email.toLowerCase();
   if (isOwnerEmail(e)) return { ok: false as const, error: "That is an owner account and cannot be changed here." };
-  const status = action === "approve" ? "approved" : "declined";
+  const status = action === "approve" ? "approved" : action === "judge" ? "judge" : "declined";
   const rows = await db()
     .update(schema.sellerAccess)
     .set({ status, decidedAt: new Date(), decidedBy: actor })

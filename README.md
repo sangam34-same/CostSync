@@ -140,7 +140,8 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
 | `POST /api/store/tick` | anyone | self-driving email check; one per 10 s window, returns nothing about the mailbox |
 | `POST /api/seller/apply` | signed-in, email-verified user | files a seller request; the owner decides |
 | `GET/POST /api/owner/sellers` | seller | approve, decline or remove seller access |
-| `POST /api/store/product-save`, `GET/POST /api/owner/pending`, `POST /api/owner/reset`, `POST /api/ingest/email` | seller | seller session (or `x-owner-key` for scripts) |
+| `GET/POST /api/owner/pending`, `GET /api/owner/insights`, `POST /api/ingest/email` | seller or judge login | session; judges get no private details |
+| `POST /api/store/product-save`, `POST /api/owner/reset` | seller | seller session (or `x-owner-key` for scripts) |
 | `POST /api/telegram` | Telegram | `x-telegram-bot-api-secret-token`; only `OWNER_CHAT_ID` and joined demo judges may send files or press buttons |
 | `GET/POST /api/whatsapp` | Meta | verify token; `X-Hub-Signature-256`; sender in `WHATSAPP_ALLOWED_NUMBERS` |
 | `GET/POST /api/cron/gmail`, `GET /api/cron/friday-report`, `GET /api/cron/daily-summary` | scheduler or seller | `Authorization: Bearer CRON_SECRET` or seller session |
@@ -170,6 +171,14 @@ tests/             unit tests (`npm test`)
 - Login emails use Neon's shared sender (fine for a demo); production should use your own SMTP.
 - The in-memory rate limit is per server instance: it slows abuse but is not a global limit.
 - WhatsApp handles text only. Use Telegram or email for photos and PDFs.
+
+## Judge login on the website
+
+A limited seller login for demo judges. The judge account signs up under **Seller login → Seller sign up**;
+the owner then picks **Judge access** in Owner panel → **Team**. A judge can use the dashboard, decide on
+prices, check email and paste a supplier message. The server refuses product edits, the team list, reports
+and reset, and hides email addresses, sender names and activity details. The login can be shared: it cannot
+change its own password or email.
 
 ## Demo judges on Telegram
 

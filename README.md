@@ -21,7 +21,7 @@ supplier email / Telegram / WhatsApp / pasted text
   → match products, convert currency, compute prices                        (lib/match.ts, lib/pricing.ts)
   → competitor prices (Google Shopping via Serper)                          (lib/market.ts)
   → price guard: never below the minimum margin, under rivals when possible (lib/decisions.ts)
-  → image approval card on Telegram with Approve / Split / Keep / Decline   (lib/card-image.tsx, lib/telegram.ts)
+  → approval card on Telegram: updated price, market price, buttons to approve either   (lib/telegram.ts)
   → owner taps → shop price changes in one SQL statement                    (lib/pending.ts)
 ```
 
@@ -97,7 +97,7 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
    ```
 5. Email checking: Vercel Hobby cron runs once a day (a per-minute schedule is rejected at deploy), so email is
    checked three ways: (a) **self-driving**: the shop, Impact and owner panel call `POST /api/store/tick` every
-   30 seconds while open, a database claim lets at most one check run per 30-second window; (b) a daily
+   10 seconds while open, a database claim lets at most one full check run per 10-second window; (b) a daily
    Vercel cron as a safety net; (c) an external scheduler (cron-job.org), recommended, to
    `POST https://YOUR-APP.vercel.app/api/cron/gmail` every minute with header
    `Authorization: Bearer <CRON_SECRET>`. This check asks Gmail first and opens the database only when recent
@@ -110,7 +110,7 @@ Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site
 |---|---|---|
 | `GET /api/store/products`, `GET /api/store/history`, `POST /api/store/order`, `POST /api/store/promo-code` | anyone | rate limit; no cost, margin or supplier |
 | `GET/POST /api/auth/*`, `GET /api/me` | anyone | Neon Auth session cookie |
-| `POST /api/store/tick` | anyone | self-driving email check; one per 30 s window, returns nothing about the mailbox |
+| `POST /api/store/tick` | anyone | self-driving email check; one per 10 s window, returns nothing about the mailbox |
 | `POST /api/seller/apply` | signed-in, email-verified user | files a seller request; the owner decides |
 | `GET/POST /api/owner/sellers` | seller | approve, decline or remove seller access |
 | `POST /api/store/product-save`, `GET/POST /api/owner/pending`, `POST /api/owner/reset`, `POST /api/ingest/email` | seller | seller session (or `x-owner-key` for scripts) |
@@ -125,7 +125,6 @@ public/            shop.html (served at /), config.js (offer + posters), product
 app/               owner panel, impact page, privacy page, API routes (api/*)
 lib/pipeline.ts    processSupplierInput() and decisions
 lib/classify.ts    AI gatekeeper for the inbox
-lib/card-image.tsx Telegram approval card drawn as an image (next/og), fonts in lib/fonts (OFL)
 lib/gmail.ts       Gmail API reader (OAuth) · lib/imap.ts Gmail IMAP reader (App Password)
 lib/promo.ts       one-time offer codes · lib/auth-server.ts accounts (Neon Auth)
 lib/               ai, extract, verify, match, pricing, psychology, decisions, market, checkout, telegram, pending, audit, db, schema

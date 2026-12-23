@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     const cost = patch.cost ?? existing?.cost;
     const minMargin = patch.minMarginPct ?? existing?.minMarginPct ?? 20;
     if (price !== undefined && cost !== undefined) {
-      const lowest = newCompetitorPrices.length ? Math.min(...newCompetitorPrices) : await lowestStoredPrice(b.sku);
+      const lowest = newCompetitorPrices.length ? Math.min(...newCompetitorPrices) : await lowestStoredPrice(b.sku, price);
       const g = priceGuard({ cost, vatPct: settings.vatPct(), minMarginPct: minMargin, ending: settings.priceEnding(), lowestMarket: lowest });
       const cur = settings.currency();
       if (price < g.floor) {

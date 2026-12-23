@@ -18,7 +18,7 @@ export default function AutoRefresh({ seconds = 20, renderedAt }: { seconds?: nu
   useEffect(() => {
     const ping = () => { if (!document.hidden) fetch("/api/store/tick", { method: "POST" }).catch(() => {}); };
     ping();
-    const t = setInterval(ping, 30_000);
+    const t = setInterval(ping, 10_000);
     return () => clearInterval(t);
   }, []);
   return <span suppressHydrationWarning>{time ? `updated ${time}` : "live"}</span>;

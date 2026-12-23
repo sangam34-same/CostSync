@@ -74,6 +74,7 @@ export async function approve(key: string, actor: string, decision: Decision = "
              decided_at = now()
        WHERE id = ${key}
          AND status = 'pending'
+         AND (${decision}::text <> 'market' OR options -> 'market' IS NOT NULL)
          AND created_at > now() - make_interval(hours => ${hours}::int)
       RETURNING *
     ), upd AS (

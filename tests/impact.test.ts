@@ -20,7 +20,7 @@ describe("summarise", () => {
       ],
       opts,
     );
-    expect(s.decisions).toEqual({ pass: 1, split: 1, absorb: 1, reject: 1, expired: 1, waiting: 1 });
+    expect(s.decisions).toEqual({ pass: 1, market: 0, split: 1, absorb: 1, reject: 1, expired: 1, waiting: 1 });
     expect(s.proposals).toBe(6);
     expect(s.manualMinutesSaved).toBe(60);
   });

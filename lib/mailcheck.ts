@@ -20,19 +20,25 @@ export const mailConfigured = () => imapReady() || (!!env("GOOGLE_REFRESH_TOKEN"
 
 export type CheckResult = { ok: boolean; expired: number; emails: number; skipped: number; proposals: number; error?: string };
 
+/** Asks Gmail, never the database. Also true when it cannot tell, so the full check runs and reports the problem. */
+export async function recentMailOrUnknown(): Promise<boolean> {
+  if (imapReady()) return true;
+  try {
+    return await hasRecentMail();
+  } catch (e) {
+    console.error("gmail quick look failed", e);
+    return true;
+  }
+}
+
 /**
  * The every-minute check. It asks Gmail first and touches the database only when recent mail
  * matches, so the free database can sleep in between. In the first minute of each hour it always
  * runs the full check, which also expires old proposals and picks up anything missed.
  */
 export async function runQuickCheck(now = new Date()): Promise<CheckResult & { idle?: boolean }> {
-  if (now.getUTCMinutes() !== 0 && !imapReady()) {
-    try {
-      if (!(await hasRecentMail())) return { ok: true, idle: true, expired: 0, emails: 0, skipped: 0, proposals: 0 };
-    } catch (e) {
-      // Let the full check hit the same problem: it records it and alerts the owner.
-      console.error("gmail quick look failed", e);
-    }
+  if (now.getUTCMinutes() !== 0 && !(await recentMailOrUnknown())) {
+    return { ok: true, idle: true, expired: 0, emails: 0, skipped: 0, proposals: 0 };
   }
   return runEmailCheck();
 }

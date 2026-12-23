@@ -14,11 +14,10 @@ import { newCostFrom, passOnPrice } from "./pricing";
 import { applyEnding } from "./psychology";
 import { checkMarket, type MarketResult } from "./market";
 import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
-import { DECISION_LABEL, priceOptions, type Decision } from "./decisions";
+import { priceOptions, type Decision } from "./decisions";
 import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
 import { copiesFor, listJudges, saveCopy } from "./judges";
-import { approvalButtons, cardCaption, cardText, editCard, editCardPhoto, escapeHtml, money, sendOwner, sendOwnerPhoto } from "./telegram";
-import { renderCardPng, type CardInput } from "./card-image";
+import { approvalButtons, cardText, editCard, escapeHtml, money, sendOwner } from "./telegram";
 
 export type PipelineResult = {
   proposals: { pendingId: string; sku: string; oldPrice: number; proposedPrice: number }[];
@@ -122,6 +121,7 @@ export async function processSupplierInput(input: SupplierInput, source: string,
       minMarginPct: product.minMarginPct,
       ending,
       lowestMarket: market.lowest,
+      typicalMarket: market.typical,
     });
     const proposed = options.pass.price;
     const label = options.pass.label;
@@ -142,24 +142,13 @@ export async function processSupplierInput(input: SupplierInput, source: string,
 
     try {
       const buttons = approvalButtons(pending.id, options);
-      let msg: { message_id: number } | null = null;
-      let png: Buffer | null = null;
-      const caption = cardCaption(pending, product.name, market);
-      const textCard = cardText(pending, product.name, market, undefined, product.minMarginPct, product.unitsPerMonth);
-      // The designed image card first; the text card if drawing or uploading fails.
-      try {
-        png = await renderCardPng(cardInput(pending, product, market));
-        msg = await sendOwnerPhoto(png, caption, { reply_markup: buttons });
-      } catch (imgErr) {
-        console.warn("image card failed, sending text card", imgErr);
-        png = null;
-        msg = await sendOwner(textCard, { reply_markup: buttons });
-      }
+      const card = cardText(pending, product.name, market, undefined, product.minMarginPct);
+      const msg = await sendOwner(card, { reply_markup: buttons });
       if (msg) await setTelegramMessage(pending.id, msg.message_id);
       // Demo judges get the same card, so they can approve from their own Telegram.
       for (const j of await listJudges()) {
         try {
-          const copy = png ? await sendOwnerPhoto(png, caption, { reply_markup: buttons }, j.chatId) : await sendOwner(textCard, { reply_markup: buttons }, j.chatId);
+          const copy = await sendOwner(card, { reply_markup: buttons }, j.chatId);
           if (copy) await saveCopy(pending.id, j.chatId, copy.message_id);
         } catch (e) {
           console.warn("card to judge failed", j.chatId, e);
@@ -206,7 +195,7 @@ export async function applyDecision(key: string, action: Action, actor: string):
   return action === "reject" ? reject(key, actor) : approve(key, actor, action);
 }
 
-/** Redraws the Telegram card as a receipt (image with banner, or text). Slow: run it after replying. */
+/** Turns the Telegram card and every judge copy into a short receipt. Run it after replying. */
 export async function refreshDecidedCard(res: DecisionResult, action: Action, actor: string): Promise<void> {
   if (res.ok) {
     const row = res.row;
@@ -219,65 +208,16 @@ export async function refreshDecidedCard(res: DecisionResult, action: Action, ac
       const status =
         action === "reject"
           ? `✕ <b>Declined</b> · price and cost unchanged\n<i>${escapeHtml(actor)}</i>`
-          : `✓ <b>${({ pass: "Approved", split: "Split approved", absorb: "Kept price" } as const)[action]}</b> · ` +
+          : `✓ <b>${({ pass: "Approved", market: "Market price approved", split: "Split approved", absorb: "Kept price" } as const)[action]}</b> · ` +
             (row.finalPrice != null && Math.abs(row.finalPrice - row.oldPrice) >= 0.005
               ? `live price <b>${money(row.finalPrice)}</b> <i>(was ${money(row.oldPrice)})</i>`
               : `live price stays <b>${money(row.oldPrice)}</b>, cost updated`) +
             `\n<i>${escapeHtml(actor)}</i>`;
       const text = cardText(row, name, (row.market as MarketResult) ?? null, status);
-      // Photo cards get the approved / declined version of the image; text cards are edited.
-      // The owner card and every judge copy are redrawn.
-      const targets: { id: number; chatId?: number }[] = [
-        { id: row.telegramMessageId },
-        ...(await copiesFor(row.id)).map((c) => ({ id: c.messageId, chatId: c.chatId })),
-      ];
-      let png: Buffer | null = null;
-      try {
-        const [product] = await db().select().from(schema.products).where(eqSku(row.sku));
-        if (!row.options || !product) throw new Error("no options or product");
-        png = await renderCardPng(cardInput(row, product, (row.market as MarketResult) ?? null), {
-          kind: action === "reject" ? "declined" : "approved",
-          title:
-            action === "reject"
-              ? "Declined · nothing changed"
-              : `${({ pass: "Approved", split: "Split approved", absorb: "Price kept" } as const)[action]} · live price ${money(row.finalPrice ?? row.oldPrice)}`,
-          detail: action === "reject" ? `by ${actor}` : `was ${money(row.oldPrice)} · by ${actor}`,
-        });
-      } catch (e) {
-        console.warn("receipt image failed, editing text instead", e);
-      }
-      for (const t of targets) {
-        try {
-          if (png) await editCardPhoto(t.id, png, text, undefined, t.chatId);
-          else await editCard(t.id, text, t.chatId);
-        } catch (e) {
-          console.warn("receipt edit failed, editing text instead", e);
-          await editCard(t.id, text, t.chatId);
-        }
-      }
+      await editCard(row.telegramMessageId, text);
+      for (const c of await copiesFor(row.id)) await editCard(c.messageId, text, c.chatId);
     }
   }
 }
 
 const eqSku = (sku: string) => eq(schema.products.sku, sku);
-
-/** The data the card image needs, from a pending row and its product. */
-function cardInput(
-  row: { sku: string; supplier?: string | null; oldCost: number; newCost: number; oldPrice: number; options?: unknown; quote?: string | null },
-  product: { name: string; minMarginPct: number; unitsPerMonth?: number | null },
-  market: MarketResult | null,
-): CardInput {
-  return {
-    sku: row.sku,
-    productName: product.name,
-    supplier: row.supplier ?? null,
-    oldCost: row.oldCost,
-    newCost: row.newCost,
-    oldPrice: row.oldPrice,
-    options: row.options as CardInput["options"],
-    market,
-    minMarginPct: product.minMarginPct,
-    unitsPerMonth: product.unitsPerMonth,
-    quoteVerified: !!row.quote,
-  };
-}

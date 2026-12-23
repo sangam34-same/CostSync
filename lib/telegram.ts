@@ -3,7 +3,7 @@ import { env, requireEnv, settings } from "./env";
 import type { PendingChange } from "./schema";
 import type { MarketResult } from "./market";
 import { pctChange } from "./pricing";
-import { DECISIONS, DECISION_LABEL, priceGuard, type Decision, type PriceOptions } from "./decisions";
+import type { Decision, PriceOptions } from "./decisions";
 
 const api = (method: string) => `https://api.telegram.org/bot${requireEnv("TELEGRAM_BOT_TOKEN")}/${method}`;
 
@@ -50,135 +50,68 @@ export const change = (from: number, to: number) => {
   return pct === 0 ? "no change" : `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)}%`;
 };
 
-/** Short amounts for tight table columns: €940, €1.2k, €18k. */
-export function moneyShort(n: number, currency = settings.currency()): string {
-  const sym = SYMBOL[currency.toUpperCase()] ?? `${currency} `;
-  const sign = n < 0 ? "−" : "";
-  const a = Math.abs(n);
-  const body = a >= 10_000 ? `${Math.round(a / 1000)}k` : a >= 1000 ? `${(a / 1000).toFixed(1)}k` : `${Math.round(a)}`;
-  return `${sign}${sym}${body}`;
-}
-
-/** Profit per unit at a shelf price (VAT taken out), in the shop currency. */
-export const unitProfit = (price: number, cost: number, vatPct = settings.vatPct()) => price / (1 + vatPct / 100) - cost;
-
 /**
- * One sentence that explains the recommendation in plain words: what the supplier did and
- * what the recommended price does for the customer and for the shop's margin.
- */
-export function recommendationWhy(p: { oldCost: number; newCost: number; oldPrice: number }, rec: { price: number; marginPct: number; adjusted?: string | null }): string {
-  const costUp = p.newCost > p.oldCost;
-  const priceMove = change(p.oldPrice, rec.price);
-  if (rec.adjusted?.includes("competitor")) return `Priced just under the cheapest rival while keeping a ${rec.marginPct.toFixed(1)}% margin.`;
-  if (Math.abs(rec.price - p.oldPrice) < 0.005) return `No price change needed: margin is ${rec.marginPct.toFixed(1)}% at today's price.`;
-  if (costUp) return `Cost rose, so the price moves ${priceMove} to protect your ${rec.marginPct.toFixed(1)}% margin.`;
-  return `Supplier saving passed to customers: price ${priceMove}, your profit per unit protected.`;
-}
-
-/**
- * The approval card, built around one decision:
- *   1. what happened (the supplier's change),
- *   2. what CostSync recommends and why, in one sentence,
- *   3. what each option does to margin and monthly profit, as a small aligned table,
- *   4. where that leaves the shop against rivals.
- * Market list, the supplier's exact line and any adjustments fold into an expandable section.
- * With a status line (after a decision) it shrinks to a one-glance receipt.
+ * The approval card, kept to what the owner needs to decide: the supplier's change, the updated
+ * price CostSync suggests, and the market price of similar products. The rivals and the supplier's
+ * exact line fold into an expandable section. With a status line it becomes a short receipt.
  */
 export function cardText(
-  p: Pick<PendingChange, "sku" | "oldCost" | "newCost" | "oldPrice" | "proposedPrice" | "offerLabel" | "source"> &
-    Partial<Pick<PendingChange, "supplier" | "quote" | "options">>,
+  p: Pick<PendingChange, "sku" | "oldCost" | "newCost" | "oldPrice" | "proposedPrice" | "source"> & Partial<Pick<PendingChange, "supplier" | "quote" | "options">>,
   productName: string,
   market: MarketResult | null,
   statusLine?: string,
   minMarginPct?: number,
-  unitsPerMonth?: number | null,
 ): string {
-  const verified = p.quote ? "  ✓" : "";
-  const head = [
-    `<b>${escapeHtml(productName)}</b>`,
-    `<code>${escapeHtml(p.sku)}</code>${p.supplier ? `  ·  ${escapeHtml(p.supplier)}` : ""}${verified}`,
-    "",
-    `Supplier cost  ${money(p.oldCost)} → ${money(p.newCost)}  <b>${change(p.oldCost, p.newCost)}</b>`,
+  const lines = [
+    `<b>${escapeHtml(productName)}</b> · <code>${escapeHtml(p.sku)}</code>`,
+    `Supplier cost: ${money(p.oldCost)} → ${money(p.newCost)} (${change(p.oldCost, p.newCost)})`,
   ];
+  if (statusLine) return [...lines, "", statusLine].join("\n");
 
-  // Receipt after a decision: no table, no details, just the outcome.
-  if (statusLine) return [...head, "", statusLine].join("\n");
+  const rec = p.options?.pass;
+  lines.push(`Shop price now: ${money(p.oldPrice)}`, "");
+  lines.push(`💰 <b>Updated price: ${money(rec?.price ?? p.proposedPrice)}</b>${rec ? ` · ${rec.marginPct.toFixed(1)}% margin` : ""}`);
+  if (rec?.adjusted) lines.push(`<i>${escapeHtml(rec.adjusted)}</i>`);
 
-  const lines = [...head];
-  const vat = settings.vatPct();
-
-  if (p.options) {
-    const rec = p.options.pass;
-    lines.push("", `<b>Recommended  ${money(rec.price)}</b>  <i>(now ${money(p.oldPrice)})</i>`, `<i>${escapeHtml(recommendationWhy(p, rec))}</i>`);
-
-    // Options table: margin, and monthly profit against today when sales volume is known.
-    const units = unitsPerMonth && unitsPerMonth > 0 ? unitsPerMonth : null;
-    const today = units ? unitProfit(p.oldPrice, p.oldCost, vat) * units : null;
-    const rows = DECISIONS.map((d) => {
-      const o = p.options![d];
-      const mark = d === "pass" ? "★" : " ";
-      const label = ({ pass: "Approve", split: "Split", absorb: "Keep" } as const)[d].padEnd(7);
-      let tail = "";
-      if (units && today != null) {
-        const month = unitProfit(o.price, p.newCost, vat) * units;
-        const delta = month - today;
-        tail = `  ${((delta >= 0 ? "+" : "") + moneyShort(delta)).padStart(6)}`;
-      }
-      return `${mark} ${label}${money(o.price).padStart(9)}  ${o.marginPct.toFixed(1).padStart(5)}%${tail}`;
-    });
-    const header = `  ${"".padEnd(7)}${"Price".padStart(9)}  Margin${units ? "    Δ/mo" : ""}`;
-    lines.push(`<pre>${escapeHtml([header, ...rows].join("\n"))}</pre>`);
-    if (units && today != null) lines.push(`<i>Δ/mo = change in monthly profit vs. today (${moneyShort(today)}/mo at ~${units} sold).</i>`);
-  } else if (p.offerLabel) lines.push(`Offer: ${escapeHtml(p.offerLabel)}`);
-
-  // Where the recommendation sits against rivals, and the profit rule.
-  if (minMarginPct != null && p.options) {
-    const rec = p.options.pass.price;
-    if (market?.lowest != null) {
-      const g = priceGuard({ cost: p.newCost, vatPct: vat, minMarginPct, ending: settings.priceEnding(), lowestMarket: market.lowest });
-      if (rec < market.lowest) lines.push(`🟢 Cheaper than every rival (lowest ${money(market.lowest)})`);
-      else if (g.canBeatMarket) lines.push(`🟡 Rivals from ${money(market.lowest)} · you can go to ${money(g.cap!)} safely`);
-      else lines.push(`🟠 Rivals from ${money(market.lowest)} · matching them breaks your ${minMarginPct}% floor (${money(g.floor)})`);
-    } else {
-      lines.push(`⚪ No rival prices found · every option keeps ≥ ${minMarginPct}% margin`);
-    }
+  if (market?.typical != null) {
+    lines.push(`📊 <b>Market price: ${money(market.typical)}</b> · ${market.count} similar, ${money(market.lowest!)} to ${money(market.highest!)}`);
+    if (!p.options?.market && minMarginPct != null) lines.push(`<i>Selling at the market price would leave less than your ${minMarginPct}% minimum margin.</i>`);
+  } else if (market?.lowest != null) {
+    lines.push(`📊 Market price: only ${market.count ?? market.offers.length} similar found, from ${money(market.lowest)}`);
+  } else {
+    lines.push("📊 Market price: no similar products found");
   }
 
-  // Details, folded away until tapped.
-  const details: string[] = [];
-  if (market?.offers.length) {
-    details.push(`<b>Market</b> · ${market.source === "live" ? "live" : "saved prices"}`);
-    for (const o of market.offers) details.push(`${escapeHtml(o.seller)}   ${money(o.price, o.currency)}`);
-  } else if (market?.note) {
-    details.push(`<b>Market</b> · ${escapeHtml(market.note)}`);
-  }
-  const notes = p.options ? DECISIONS.filter((d) => p.options![d].adjusted).map((d) => `${DECISION_LABEL[d]}: ${escapeHtml(p.options![d].adjusted!)}`) : [];
-  if (notes.length) details.push("", "<b>Adjusted</b>", ...notes);
-  if (p.quote) details.push("", "<b>Supplier wrote</b>", `“${escapeHtml(p.quote.replace(/^[-*•\s]+/, "").slice(0, 300))}”`, "✓ Line checked against the message");
-  details.push("", `<i>Source: ${escapeHtml(p.source)}</i>`);
-  lines.push(`<blockquote expandable>${details.join("\n")}</blockquote>`);
-
+  const details = (market?.offers ?? []).map((o) => `${o.title ? `${escapeHtml(o.title)}, ` : ""}${escapeHtml(o.seller)}: ${money(o.price, o.currency)}`);
+  if (market?.source === "stored" && market.note) details.push(escapeHtml(market.note));
+  if (p.quote) details.push(`Supplier wrote: “${escapeHtml(p.quote.replace(/^[-*•\s]+/, "").slice(0, 300))}” ✓`);
+  details.push(`<i>Source: ${escapeHtml(p.source)}</i>`);
+  lines.push("", `<blockquote expandable>${details.join("\n")}</blockquote>`);
   return lines.join("\n");
 }
 
-/** Callback data: pa = pass on, sp = split, ab = absorb, rj = reject (ap = old "approve", same as pass). */
-export const BUTTON_CODES = { pa: "pass", ap: "pass", sp: "split", ab: "absorb", rj: "reject" } as const;
+/** Callback data: pa = pass on, mk = market price, sp = split, ab = absorb, rj = reject (ap = old "approve", same as pass). */
+export const BUTTON_CODES = { pa: "pass", ap: "pass", mk: "market", sp: "split", ab: "absorb", rj: "reject" } as const;
 
 /** Telegram inline-button colours (Bot API `style`): green, blue, red. */
 type ButtonStyle = "success" | "primary" | "danger";
 type Button = { text: string; callback_data: string; style?: ButtonStyle };
 
 /**
- * Buttons: the recommended price on its own full-width green row, the two alternatives side by
- * side in blue, and decline in red. Options that land on the same price are merged.
+ * Buttons: the updated price on its own green row; the market price (or, without one, the halfway
+ * price) and today's price in blue; decline in red. Options with the same price are merged.
  */
 export const approvalButtons = (key: string, options?: PriceOptions | null): { inline_keyboard: Button[][] } => {
-  const price = (d: Decision) => (options ? money(options[d].price) : "");
-  const same = (a: Decision, b: Decision) => !!options && Math.abs(options[a].price - options[b].price) < 0.005;
+  const price = (d: Decision) => (options?.[d] ? money(options[d].price) : "");
+  const same = (a: Decision, b: Decision) => !!options?.[a] && !!options[b] && Math.abs(options[a].price - options[b].price) < 0.005;
 
   const second: Button[] = [];
-  if (!same("split", "pass")) second.push({ text: `Split  ${price("split")}`, callback_data: `sp:${key}`, style: "primary" });
-  if (!same("absorb", "pass") && !same("absorb", "split")) second.push({ text: `Keep  ${price("absorb")}`, callback_data: `ab:${key}`, style: "primary" });
+  const keepIsMarket = same("absorb", "market");
+  if (options?.market) {
+    if (!same("market", "pass") && !keepIsMarket) second.push({ text: `Market  ${price("market")}`, callback_data: `mk:${key}`, style: "primary" });
+  } else if (!same("split", "pass")) second.push({ text: `Split  ${price("split")}`, callback_data: `sp:${key}`, style: "primary" });
+  if (!same("absorb", "pass") && (options?.market || !same("absorb", "split")))
+    second.push({ text: `Keep  ${price("absorb")}${keepIsMarket ? " (market)" : ""}`, callback_data: `ab:${key}`, style: "primary" });
   return {
     inline_keyboard: [
       [{ text: `✓  Approve ${price("pass")}`.trimEnd(), callback_data: `pa:${key}`, style: "success" }],
@@ -210,58 +143,6 @@ export async function editCard(messageId: number, text: string, chatId?: number 
     // "message is not modified" and old messages are fine to ignore
     console.warn("editCard", e);
   }
-}
-
-/** Sends a photo (PNG bytes) to the owner with an HTML caption and optional buttons. */
-export async function sendOwnerPhoto(png: Buffer, caption: string, extra: Record<string, unknown> = {}, chatId?: number | string) {
-  if (!telegramReady()) return null;
-  const form = new FormData();
-  form.append("chat_id", String(chatId ?? requireEnv("OWNER_CHAT_ID")));
-  form.append("caption", caption.slice(0, 1024));
-  form.append("parse_mode", "HTML");
-  for (const [k, v] of Object.entries(extra)) form.append(k, typeof v === "string" ? v : JSON.stringify(v));
-  form.append("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "card.png");
-  const res = await fetch(api("sendPhoto"), { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
-  const data = await res.json().catch(() => ({}));
-  if (!data.ok) throw new Error(`telegram sendPhoto failed: ${data.description ?? res.status}`);
-  return data.result as { message_id: number };
-}
-
-/** Swaps the picture of a photo card (e.g. to the approved version) and sets caption and buttons. */
-export async function editCardPhoto(messageId: number, png: Buffer, caption: string, buttons: unknown = { inline_keyboard: [] }, chatId?: number | string) {
-  if (!telegramReady()) return;
-  const form = new FormData();
-  form.append("chat_id", String(chatId ?? requireEnv("OWNER_CHAT_ID")));
-  form.append("message_id", String(messageId));
-  form.append("media", JSON.stringify({ type: "photo", media: "attach://card", caption: caption.slice(0, 1024), parse_mode: "HTML" }));
-  form.append("reply_markup", JSON.stringify(buttons));
-  form.append("card", new Blob([new Uint8Array(png)], { type: "image/png" }), "card.png");
-  const res = await fetch(api("editMessageMedia"), { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
-  const data = await res.json().catch(() => ({}));
-  if (!data.ok) throw new Error(`telegram editMessageMedia failed: ${data.description ?? res.status}`);
-}
-
-/**
- * Short caption under the card image: the headline in text (for notifications and search),
- * and the details the picture leaves out, folded away.
- */
-export function cardCaption(
-  p: Pick<PendingChange, "sku" | "oldPrice" | "source"> & Partial<Pick<PendingChange, "quote" | "options">>,
-  productName: string,
-  market: MarketResult | null,
-): string {
-  const rec = p.options?.pass;
-  const lines = [`<b>${escapeHtml(productName)}</b> · <code>${escapeHtml(p.sku)}</code>`];
-  if (rec) lines.push(`Recommended <b>${money(rec.price)}</b> (now ${money(p.oldPrice)})`);
-  const details: string[] = [];
-  if (p.quote) details.push(`Supplier wrote: “${escapeHtml(p.quote.replace(/^[-*•\s]+/, "").slice(0, 200))}” ✓`);
-  const notes = p.options ? DECISIONS.filter((d) => p.options![d].adjusted).map((d) => `${DECISION_LABEL[d]}: ${escapeHtml(p.options![d].adjusted!)}`) : [];
-  details.push(...notes);
-  if (market?.offers.length) details.push(`Rivals: ${market.offers.map((o) => `${escapeHtml(o.seller)} ${money(o.price, o.currency)}`).join(" · ")}`);
-  else if (market?.note) details.push(escapeHtml(market.note));
-  details.push(`<i>Source: ${escapeHtml(p.source)}</i>`);
-  lines.push(`<blockquote expandable>${details.join("\n")}</blockquote>`);
-  return lines.join("\n");
 }
 
 export async function answerCallback(id: string, text: string) {

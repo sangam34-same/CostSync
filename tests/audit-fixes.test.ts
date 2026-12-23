@@ -17,7 +17,6 @@ vi.mock("../lib/market", () => ({
 }));
 vi.mock("../lib/pending", () => ({ createPending: async (v: object) => ({ id: "x1234567", ...v }), setTelegramMessage: async () => {}, approve: vi.fn(), reject: vi.fn() }));
 vi.mock("../lib/judges", () => ({ listJudges: async () => [], copiesFor: async () => [], saveCopy: async () => {} }));
-vi.mock("../lib/card-image", () => ({ renderCardPng: async () => { throw new Error("no image in tests"); } }));
 vi.mock("../lib/telegram", async (orig) => ({
   ...(await orig<typeof import("../lib/telegram")>()),
   sendOwner: async (text: string, _extra: object, chat?: number) => { state.sent.push({ text, chat }); return { message_id: 1 }; },

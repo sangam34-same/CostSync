@@ -7,6 +7,7 @@ import { HistoryTab, Overview, ProductsTab } from "./Dashboard";
 import Judges from "./Judges";
 import "./owner.css";
 
+type PriceOption = { price: number; marginPct: number; belowMin: boolean; label: string | null; belowMarket?: boolean | null; adjusted?: string | null };
 type Pending = {
   id: string;
   sku: string;
@@ -19,18 +20,19 @@ type Pending = {
   source: string;
   status: string;
   createdAt: string;
-  market: { source: string; lowest: number | null; note?: string } | null;
+  market: { source: string; lowest: number | null; typical?: number | null; count?: number; note?: string } | null;
   options: Record<
     "pass" | "split" | "absorb",
-    { price: number; marginPct: number; belowMin: boolean; label: string | null; belowMarket?: boolean | null; adjusted?: string | null }
-  > | null;
-  decision: "pass" | "split" | "absorb" | null;
+    PriceOption
+  > & { market?: PriceOption } | null;
+  decision: "pass" | "market" | "split" | "absorb" | null;
   finalPrice: number | null;
   quote: string | null;
 };
 
 const CHOICES = [
   { action: "pass", label: "Approve", cls: "good" },
+  { action: "market", label: "Market price", cls: "primary" },
   { action: "split", label: "Split", cls: "primary" },
   { action: "absorb", label: "Keep", cls: "" },
 ] as const;
@@ -98,7 +100,7 @@ export default function OwnerPanel() {
     if (!authed) return;
     const ping = () => { if (!document.hidden) fetch("/api/store/tick", { method: "POST" }).catch(() => {}); };
     ping();
-    const t = setInterval(ping, 30_000);
+    const t = setInterval(ping, 10_000);
     return () => clearInterval(t);
   }, [authed]);
 
@@ -185,7 +187,7 @@ export default function OwnerPanel() {
         >
           {busy === "gmail" ? "Checking…" : "Check email now"}
         </button>
-        <span className="muted">Supplier email is also checked automatically every 30 seconds while this page is open.</span>
+        <span className="muted">Supplier email is also checked automatically every 10 seconds while this page is open.</span>
       </div>
       {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`}>{msg.text}</div>}
 
@@ -225,27 +227,27 @@ export default function OwnerPanel() {
                   <td>
                     <div className="muted">now {p.oldPrice.toFixed(2)}</div>
                     {p.options
-                      ? CHOICES.map((c) => (
+                      ? CHOICES.filter((c) => p.options![c.action]).map((c) => (
                           <div key={c.action}>
-                            {c.label}: <b>{p.options![c.action].price.toFixed(2)}</b>{" "}
-                            <span className="muted" style={{ color: p.options![c.action].belowMin ? "var(--bad)" : undefined }}>
-                              ({p.options![c.action].marginPct.toFixed(1)}%{p.options![c.action].belowMin ? " ⚠️" : ""})
+                            {c.label}: <b>{p.options![c.action]!.price.toFixed(2)}</b>{" "}
+                            <span className="muted" style={{ color: p.options![c.action]!.belowMin ? "var(--bad)" : undefined }}>
+                              ({p.options![c.action]!.marginPct.toFixed(1)}%{p.options![c.action]!.belowMin ? " ⚠️" : ""})
                             </span>
-                            {p.options![c.action].belowMarket === true && <span className="muted"> · under competitors ✅</span>}
-                            {p.options![c.action].belowMarket === false && <span className="muted"> · not under competitors</span>}
-                            {p.options![c.action].adjusted && (
-                              <div className="muted" style={{ fontSize: 12 }}>{p.options![c.action].adjusted}</div>
+                            {p.options![c.action]!.belowMarket === true && <span className="muted"> · under competitors ✅</span>}
+                            {p.options![c.action]!.belowMarket === false && <span className="muted"> · not under competitors</span>}
+                            {p.options![c.action]!.adjusted && (
+                              <div className="muted" style={{ fontSize: 12 }}>{p.options![c.action]!.adjusted}</div>
                             )}
                           </div>
                         ))
                       : <b>{p.proposedPrice.toFixed(2)}</b>}
                     {p.quote && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>✅ “{p.quote}”</div>}
                   </td>
-                  <td className="muted">{p.market?.lowest != null ? `lowest ${p.market.lowest.toFixed(2)} (${p.market.source})` : p.market?.note ?? "—"}</td>
+                  <td className="muted">{p.market?.typical != null ? `${p.market.typical.toFixed(2)} (${p.market.count} similar)` : p.market?.lowest != null ? `lowest ${p.market.lowest.toFixed(2)} (${p.market.source})` : p.market?.note ?? "—"}</td>
                   <td className="muted">{p.source}</td>
                   <td>
                     <div className="row">
-                      {CHOICES.map((c) => (
+                      {CHOICES.filter((c) => c.action !== "market" || p.options?.market).map((c) => (
                         <button key={c.action} className={c.cls} disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: c.action }) }), () => `${c.label}: done.`)}>
                           {c.label}
                         </button>

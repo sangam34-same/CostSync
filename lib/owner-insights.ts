@@ -40,7 +40,7 @@ export type HistoryRow = {
   sku: string;
   name: string;
   status: "approved" | "rejected";
-  decision: "pass" | "split" | "absorb" | null;
+  decision: "pass" | "market" | "split" | "absorb" | null;
   oldPrice: number;
   newPrice: number;
   oldCost: number;

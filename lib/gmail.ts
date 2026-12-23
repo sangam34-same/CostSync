@@ -8,7 +8,12 @@ import type { SupplierInput } from "./extract";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
+// One token works for an hour. Keeping it saves a round trip on every check.
+let cached: { token: string; until: number; key: string } | null = null;
+
 async function accessToken(): Promise<string> {
+  const key = requireEnv("GOOGLE_REFRESH_TOKEN");
+  if (cached && cached.key === key && cached.until > Date.now()) return cached.token;
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -25,6 +30,7 @@ async function accessToken(): Promise<string> {
     // invalid_grant usually means the refresh token expired (consent screen left in Testing)
     throw new Error(`Google token refresh failed: ${data.error ?? res.status} ${data.error_description ?? ""}`);
   }
+  cached = { token: data.access_token, key, until: Date.now() + (Number(data.expires_in ?? 0) - 300) * 1000 };
   return data.access_token;
 }
 
@@ -33,6 +39,7 @@ async function gget<T>(token: string, path: string): Promise<T> {
     headers: { authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(15_000),
   });
+  if (res.status === 401) cached = null;
   if (!res.ok) throw new Error(`gmail ${path} ${res.status}`);
   return res.json();
 }

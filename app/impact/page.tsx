@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "An AI pricing agent that keeps a small shop's prices in step with supplier costs, with the owner in control.",
 };
 
-const DECISION_NAME: Record<string, string> = { pass: "Passed on", split: "Split", absorb: "Absorbed", reject: "Rejected" };
+const DECISION_NAME: Record<string, string> = { pass: "Passed on", market: "Market price", split: "Split", absorb: "Absorbed", reject: "Rejected" };
 
 function money(n: number, currency: string) {
   return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n >= 1000 ? 0 : 2 }).format(n);
@@ -45,7 +45,7 @@ export default async function ImpactPage() {
   const s = data?.summary;
   const cur = data?.currency ?? "EUR";
   const hasActivity = !!s && s.proposals > 0;
-  const decided = s ? s.decisions.pass + s.decisions.split + s.decisions.absorb + s.decisions.reject : 0;
+  const decided = s ? s.decisions.pass + s.decisions.market + s.decisions.split + s.decisions.absorb + s.decisions.reject : 0;
 
   return (
     <div className="im">
@@ -155,6 +155,7 @@ export default async function ImpactPage() {
                   unit="proposals"
                   items={[
                     { label: "Passed on", value: s.decisions.pass },
+                    { label: "Market price", value: s.decisions.market },
                     { label: "Split", value: s.decisions.split },
                     { label: "Absorbed", value: s.decisions.absorb },
                     { label: "Rejected", value: s.decisions.reject },

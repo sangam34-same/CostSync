@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchLine, matchLines, normalise } from "@/lib/match";
-import { filterOffers, parsePrice, priceCurrency, titleMatches } from "@/lib/market";
+import { filterOffers, parsePrice, priceCurrency, summariseOffers, titleMatches } from "@/lib/market";
 import { validateExtraction } from "@/lib/extract";
 import { repairJson } from "@/lib/ai";
 import { isAllowedSender, isPriceSubject, senderAddress, supplierQuery } from "@/lib/gmail";
@@ -39,7 +39,7 @@ describe("market filtering", () => {
     expect(parsePrice(12)).toBe(12);
     expect(parsePrice("call")).toBeNull();
   });
-  it("drops used, cases and bundles and keeps the lowest sellers", () => {
+  it("drops used, cases and bundles and keeps the cheapest offer per seller", () => {
     const offers = filterOffers(
       "JBL Flip 6",
       [
@@ -53,7 +53,22 @@ describe("market filtering", () => {
       ],
       "AED",
     );
-    expect(offers.map((o) => `${o.seller} ${o.price}`)).toEqual(["Noon 389", "Amazon.ae 399", "Sharaf DG 449"]);
+    expect(offers.map((o) => `${o.seller} ${o.price}`)).toEqual(["Noon 389", "Amazon.ae 399", "Sharaf DG 449", "Virgin 459"]);
+  });
+  it("compares with the same class of product, not the cheapest thing with the same words", () => {
+    const at = (source: string, price: number) => ({ title: `${source} Bluetooth Speaker`, source, price: `$${price}` });
+    const offers = filterOffers("Bluetooth Speaker", [at("Junk", 4.69), at("Anker", 69.99), at("Beats", 79.99), at("JBL", 99.99), at("Hifi", 900)], "USD", new Map(), 79.99);
+    const m = summariseOffers(offers);
+    expect(m).toMatchObject({ lowest: 69.99, highest: 99.99, typical: 79.99, count: 3 });
+  });
+  it("gives no market price from only two offers", () => {
+    const o = (price: number) => ({ seller: String(price), price, currency: "USD" });
+    expect(summariseOffers([o(70), o(90)])).toMatchObject({ typical: null, count: 2 });
+  });
+  it("matches sizes written differently, and never another size", () => {
+    expect(titleMatches("Smart TV 55 in", 'Hisense 55" 4K UHD Google Smart TV')).toBe(true);
+    expect(titleMatches("Smart TV 55 in", "TCL 65 inch Smart TV")).toBe(false);
+    expect(titleMatches("External Hard Drive 2 TB", "WD 2TB External Hard Drive")).toBe(true);
   });
   it("reads the currency written in a price", () => {
     expect(priceCurrency("AED 79.00")).toBe("AED");

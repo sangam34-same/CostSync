@@ -19,6 +19,7 @@ const duration = (min: number | null) => (min == null ? "—" : min < 1 ? "under
 
 function DecisionPill({ h }: { h: HistoryRow }) {
   if (h.status === "rejected") return <span className="pill no">Declined</span>;
+  if (h.decision === "market") return <span className="pill ok">Market price</span>;
   if (h.decision === "split") return <span className="pill split">Split</span>;
   if (h.decision === "absorb") return <span className="pill keep">Kept price</span>;
   return <span className="pill ok">Approved</span>;

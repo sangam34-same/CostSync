@@ -89,21 +89,29 @@ describe("Telegram card", () => {
     expect(BUTTON_CODES.ap).toBe("pass");
     expect(BUTTON_CODES.rj).toBe("reject");
   });
-  it("shows the choices, margins, the profit guard and the quoted line", () => {
-    const t = cardText(pending, "Nova X Smartphone", null, undefined, 20);
-    expect(t).toMatch(/★ Approve\s+\$659\.99/);
-    expect(t).toMatch(/Keep\s+\$616\.99/);
-    expect(t).toContain("Recommended");
-    expect(t).toContain("raised to keep the 20% minimum margin");
-    expect(t).toContain("keeps ≥ 20% margin");
+  const market = { source: "live" as const, offers: [{ seller: "Best Buy", price: 639.99, currency: "USD", title: "Pixel phone" }], lowest: 620, highest: 700, typical: 639.5, count: 9 };
+  const withMarket = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, typicalMarket: 639.5 });
+  it("shows the updated price, the market price and the quoted line", () => {
+    const t = cardText({ ...pending, options: withMarket }, "Nova X Smartphone", market, undefined, 20);
+    expect(t).toContain("Updated price: $659.99");
+    expect(t).toContain("Market price: $639.50");
+    expect(t).toContain("9 similar, $620.00 to $700.00");
     expect(t).toContain("Supplier wrote");
-    expect(t).toContain("<blockquote expandable>");
-    expect(t.split("<blockquote")[0].split("\n").length).toBeLessThanOrEqual(14); // compact above the fold
+    expect(t.split("<blockquote")[0].trim().split("\n").length).toBeLessThanOrEqual(7);
   });
-  it("shows monthly profit impact when sales volume is known", () => {
-    const t = cardText(pending, "Nova X Smartphone", null, undefined, 20, 10);
-    expect(t).toContain("Δ/mo");
-    expect(t).toMatch(/at ~10 sold/);
+  it("has a button for the market price", () => {
+    const kb = approvalButtons("k1", withMarket).inline_keyboard.flat();
+    expect(kb.map((b) => b.callback_data)).toEqual(["pa:k1", "mk:k1", "ab:k1", "rj:k1"]);
+    expect(kb[1].text).toContain("639.99");
+    expect(BUTTON_CODES.mk).toBe("market");
+  });
+  it("never offers a market price below the minimum margin, and says why", () => {
+    const low = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, typicalMarket: 500 });
+    expect(low.market).toBeUndefined();
+    expect(cardText({ ...pending, options: low }, "Nova X Smartphone", { ...market, typical: 500 }, undefined, 20)).toContain("less than your 20% minimum margin");
+  });
+  it("says so when nothing similar was found", () => {
+    expect(cardText(pending, "Nova X Smartphone", null, undefined, 20)).toContain("no similar products found");
   });
   it("shrinks to a short receipt after a decision", () => {
     const t = cardText(pending, "Nova X Smartphone", null, "✓ <b>Split</b> · shop price now <b>€634.99</b>");

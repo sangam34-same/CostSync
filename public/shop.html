@@ -611,7 +611,7 @@ function drawOwner(){
   b.innerHTML=ch.map(function(p){var pct=(p.price-p.previous)/p.previous*100;var when=p.changedAt?new Date(p.changedAt):null;
     return '<tr><td>'+esc(p.name)+'</td><td class="num">'+money(p.previous)+'</td><td class="num">'+money(p.price)+'</td><td class="num '+(pct>0?'up':'down')+'">'+(pct>0?'+':'')+pct.toFixed(1)+'%</td><td>'+(when&&!isNaN(when)?when.toLocaleString():'')+'</td></tr>';}).join('');
 }
-var DL={approved:'Approved',pass:'Passed on',split:'Split',absorb:'Absorbed',reject:'Rejected'};
+var DL={approved:'Approved',pass:'Passed on',market:'Market price',split:'Split',absorb:'Absorbed',reject:'Rejected'};
 function loadHistory(){
   var url=BASE+(CFG.historyPath||'/history');
   return getJson(url,{cache:'no-store'}).then(function(d){
@@ -730,7 +730,7 @@ function initPromo(){
 initPromo();
 /* keeps supplier email checked while the shop is open (throttled on the server) */
 function tick(){if(document.hidden)return;fetch(BASE+'/tick',{method:'POST'}).catch(function(){});}
-tick();setInterval(tick,30000);
+tick();setInterval(tick,10000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){loadProducts(false);tick();}});
 
 /* ---------- accounts ---------- */

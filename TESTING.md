@@ -7,13 +7,13 @@ Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm r
    `OWNER_EMAILS`, enter the 6-digit code from the email. You land in the owner panel.
 2. **Scheduler (optional but recommended).** cron-job.org → `POST https://costsync.vercel.app/api/cron/gmail`
    every minute, header `Authorization: Bearer <CRON_SECRET>`. Without it, email is still checked every
-   30 seconds while any page (shop, Impact, owner panel) is open.
+   10 seconds while any page (shop, Impact, owner panel) is open.
 3. **Telegram.** The bot token and chat id are set; message the bot once so it can reach you.
 
 ## Scenarios
 | # | Do this | Expect |
 |---|---|---|
-| 1 | Email your Gmail from another address, subject "New price list", lines like `- ELX-1010 Mechanical Keyboard: +4%` | Within ~30 s an image card per product on Telegram; unknown products get a "Not in your catalogue" note |
+| 1 | Email your Gmail from another address, subject "New price list", lines like `- ELX-1010 Mechanical Keyboard: +4%` | Within ~20 s (a shop page open) a card per product on Telegram; unknown products get a "Not in your catalogue" note |
 | 2 | Email something unrelated (newsletter, lunch invite) | Nothing on Telegram (the AI gatekeeper skips it) |
 | 3 | Tap **Approve** on a card | Pop-up confirmation, the card turns into a green receipt, the shop price changes |
 | 4 | Tap **Split**, **Keep**, **Decline** on other cards | Split = halfway, Keep = price unchanged, Decline = nothing changes |

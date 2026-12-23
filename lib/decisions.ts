@@ -3,17 +3,19 @@
  *  - pass:   charge the full new price (cost change passed on to the customer)
  *  - split:  meet halfway between the old and the new price
  *  - absorb: keep the old price; the shop takes the cost change in its margin
+ *  - market: charge the market price (middle price of similar products), offered when it keeps the margin
  *  - reject: (handled elsewhere) nothing changes, not even the stored cost
  * Each option carries the margin it leaves, so the card can warn below the minimum.
  */
 import { marginPct, priceFromCost } from "./pricing";
 import { applyEnding, endingBelow, offerLabel } from "./psychology";
 
-export const DECISIONS = ["pass", "split", "absorb"] as const;
+export const DECISIONS = ["pass", "market", "split", "absorb"] as const;
 export type Decision = (typeof DECISIONS)[number];
 
 export const DECISION_LABEL: Record<Decision, string> = {
   pass: "Pass on",
+  market: "Market price",
   split: "Split",
   absorb: "Absorb",
 };
@@ -28,7 +30,8 @@ export type PriceOption = {
   /** Why the guard moved this option from its plain value, e.g. "raised to keep 20% margin". */
   adjusted?: string | null;
 };
-export type PriceOptions = Record<Decision, PriceOption>;
+/** "market" is missing when there is no market price, or when it would break the minimum margin. */
+export type PriceOptions = Record<"pass" | "split" | "absorb", PriceOption> & { market?: PriceOption };
 
 export function isDecision(v: unknown): v is Decision {
   return typeof v === "string" && (DECISIONS as readonly string[]).includes(v);
@@ -82,6 +85,7 @@ export function priceOptions(input: {
   minMarginPct: number;
   ending: string;
   lowestMarket?: number | null;
+  typicalMarket?: number | null;
 }): PriceOptions {
   const { oldPrice, proposedPrice, newCost, vatPct, minMarginPct, ending, lowestMarket } = input;
   const lo = Math.min(oldPrice, proposedPrice);
@@ -102,5 +106,17 @@ export function priceOptions(input: {
       adjusted,
     };
   };
-  return { pass: make(proposedPrice), split: make(split), absorb: make(oldPrice) };
+  const options: PriceOptions = { pass: make(proposedPrice), split: make(split), absorb: make(oldPrice) };
+  const market = input.typicalMarket ? applyEnding(input.typicalMarket, ending) : null;
+  if (market != null && market >= guard.floor) {
+    options.market = {
+      price: market,
+      marginPct: marginPct(market, newCost, vatPct),
+      belowMin: false,
+      label: offerLabel({ oldPrice, newPrice: market, lowestMarket }),
+      belowMarket: guard.lowestMarket == null ? null : market < guard.lowestMarket,
+      adjusted: null,
+    };
+  }
+  return options;
 }

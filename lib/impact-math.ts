@@ -6,7 +6,7 @@ import { round2 } from "./pricing";
 
 export type DecidedChange = {
   status: string; // pending | approved | rejected | expired
-  decision: string | null; // pass | split | absorb
+  decision: string | null; // pass | market | split | absorb
   oldCost: number;
   newCost: number;
   oldPrice: number;
@@ -41,7 +41,7 @@ export type ImpactSummary = {
   proposals: number;
   costIncreases: number;
   costDecreases: number;
-  decisions: { pass: number; split: number; absorb: number; reject: number; expired: number; waiting: number };
+  decisions: { pass: number; market: number; split: number; absorb: number; reject: number; expired: number; waiting: number };
   /** Net margin per month kept by updating prices on cost increases, vs leaving the old price. */
   marginProtectedMonthly: number;
   /** Extra cost per month the shop learned about from supplier increases. */
@@ -53,7 +53,7 @@ export type ImpactSummary = {
 };
 
 export function summarise(changes: DecidedChange[], opts: { vatPct: number; manualMinutesPerChange: number }): ImpactSummary {
-  const d = { pass: 0, split: 0, absorb: 0, reject: 0, expired: 0, waiting: 0 };
+  const d = { pass: 0, market: 0, split: 0, absorb: 0, reject: 0, expired: 0, waiting: 0 };
   let marginProtectedMonthly = 0;
   let costExposureMonthly = 0;
   let changesWithoutVolume = 0;
@@ -63,7 +63,7 @@ export function summarise(changes: DecidedChange[], opts: { vatPct: number; manu
     if (c.status === "pending") d.waiting++;
     else if (c.status === "expired") d.expired++;
     else if (c.status === "rejected") d.reject++;
-    else if (c.status === "approved" && (c.decision === "pass" || c.decision === "split" || c.decision === "absorb")) d[c.decision]++;
+    else if (c.status === "approved" && (c.decision === "pass" || c.decision === "market" || c.decision === "split" || c.decision === "absorb")) d[c.decision]++;
     else if (c.status === "approved") d.pass++; // approvals from before the four choices existed
 
     if (c.decidedAt && (c.status === "approved" || c.status === "rejected")) {

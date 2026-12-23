@@ -14,6 +14,7 @@ export async function GET(req: Request) {
     SELECT
       (SELECT count(*) FROM pending_changes WHERE created_at > now() - interval '7 days')::int                          AS proposed,
       (SELECT count(*) FROM pending_changes WHERE decision = 'pass'   AND decided_at > now() - interval '7 days')::int  AS passed,
+      (SELECT count(*) FROM pending_changes WHERE decision = 'market' AND decided_at > now() - interval '7 days')::int  AS market,
       (SELECT count(*) FROM pending_changes WHERE decision = 'split'  AND decided_at > now() - interval '7 days')::int  AS split,
       (SELECT count(*) FROM pending_changes WHERE decision = 'absorb' AND decided_at > now() - interval '7 days')::int  AS absorbed,
       (SELECT count(*) FROM pending_changes WHERE status = 'rejected' AND decided_at > now() - interval '7 days')::int  AS rejected,
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   const text = [
     "<b>📊 CostSync weekly report</b>",
     `Price proposals: ${r.proposed}`,
-    `Approved ${r.passed} · Split ${r.split} · Kept ${r.absorbed}`,
+    `Approved ${r.passed} · Market price ${r.market} · Split ${r.split} · Kept ${r.absorbed}`,
     `Declined ${r.rejected} · Expired ${r.expired}`,
     `Still waiting for you: ${r.waiting}`,
     `Orders: ${r.orders} · Revenue: ${c} ${Number(r.revenue).toFixed(2)}`,

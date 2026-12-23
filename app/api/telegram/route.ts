@@ -62,17 +62,17 @@ async function handle(update: TgUpdate) {
       await answerCallback(cb.id, "Only the shop owner or a demo judge can decide.");
       return;
     }
-    const m = cb.data?.match(/^(pa|ap|sp|ab|rj):([A-Za-z0-9_-]{4,32})$/);
+    const m = cb.data?.match(/^(pa|ap|mk|sp|ab|rj):([A-Za-z0-9_-]{4,32})$/);
     if (!m) return answerCallback(cb.id, "Unknown button.");
     const action = BUTTON_CODES[m[1] as keyof typeof BUTTON_CODES];
     const who = cb.from.username ? `@${cb.from.username}` : cb.from.first_name ?? (judge ? "judge" : "owner");
     const actor = judge ? `judge ${who}` : who;
     // 1) save the decision (the shop price changes), 2) answer the tap at once so Telegram shows
-    // the confirmation, 3) only then redraw the card image, which takes a few seconds.
+    // the confirmation, 3) only then turn the card into a receipt.
     const res = await applyDecision(m[2], action, actor);
     if (res.ok) {
       const price = res.row.finalPrice != null ? ` · ${money(res.row.finalPrice)}` : "";
-      const done = { pass: "Approved", split: "Split approved", absorb: "Price kept", reject: "Declined · nothing changed" }[action];
+      const done = { pass: "Approved", market: "Market price approved", split: "Split approved", absorb: "Price kept", reject: "Declined · nothing changed" }[action];
       await answerCallback(cb.id, action === "reject" ? done : `✓ ${done}${price} · shop updated`);
       await refreshDecidedCard(res, action, actor);
       return;

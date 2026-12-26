@@ -10,7 +10,8 @@ import { db, schema } from "./db";
 import { hasRecentMail, listSupplierEmails } from "./gmail";
 import { imapReady, listSupplierEmailsImap } from "./imap";
 import { claimMessage, releaseMessage } from "./processed";
-import { processSupplierInput } from "./pipeline";
+import { foundNothing, processSupplierInput, type PipelineResult } from "./pipeline";
+import { pdfText, type SupplierInput } from "./extract";
 import { expireOld } from "./pending";
 import { audit } from "./audit";
 import { env } from "./env";
@@ -43,6 +44,12 @@ export async function runQuickCheck(now = new Date()): Promise<CheckResult & { i
   return runEmailCheck();
 }
 
+/** What the gatekeeper may know about a file: its name and, for a PDF with text, how it starts. */
+async function describeFile(i: Exclude<SupplierInput, { kind: "text" }>) {
+  const text = i.kind === "pdf" ? (await pdfText(i.base64).catch(() => "")).trim() : "";
+  return { kind: i.kind, name: i.name, text: text || undefined };
+}
+
 export async function runEmailCheck(): Promise<CheckResult> {
   const expired = await expireOld();
 
@@ -70,13 +77,13 @@ export async function runEmailCheck(): Promise<CheckResult> {
   // The AI gatekeeper decides which emails are real supplier price updates for this shop's
   // products. Everything else is ignored (each email is judged once, then marked as seen).
   const products = emails.length ? await db().select({ sku: schema.products.sku, name: schema.products.name }).from(schema.products) : [];
-  const results = [];
+  const results: PipelineResult[] = [];
   let skipped = 0;
   for (const email of emails) {
     // One bad email must not stop the others: they are already marked as seen.
     try {
       const text = email.inputs.map((i) => (i.kind === "text" ? i.text : "")).join("\n");
-      const attachments = email.inputs.flatMap((i) => (i.kind === "text" ? [] : [{ kind: i.kind }]));
+      const attachments = await Promise.all(email.inputs.flatMap((i) => (i.kind === "text" ? [] : [describeFile(i)])));
       const verdict = await classifyEmail({ from: email.from, subject: email.subject, text, attachments }, products);
       if (!shouldProcess(verdict)) {
         skipped++;
@@ -84,8 +91,17 @@ export async function runEmailCheck(): Promise<CheckResult> {
         continue;
       }
       await audit("gmail_received", "system", { from: email.from, subject: email.subject, parts: email.inputs.length, verdict });
+      // The body and each file are read in turn; a change found twice makes one card.
+      const seen = new Set<string>();
+      const parts: PipelineResult[] = [];
       for (const input of email.inputs) {
-        results.push(await processSupplierInput(input, `email from ${email.from}`));
+        const where = input.kind === "text" ? "" : input.kind === "pdf" ? " · PDF" : " · photo";
+        parts.push(await processSupplierInput(input, `email from ${email.from}${where}`, undefined, { quiet: true, seen }));
+      }
+      results.push(...parts);
+      if (parts.every(foundNothing)) {
+        const hint = attachments.some((a) => !a.text) ? "\nIf the bill is a photo or scan, send a sharp one to this chat." : "";
+        await sendOwner(`ℹ️ Read the email “${escapeHtml(email.subject.slice(0, 120))}” but found no price changes.${hint}`);
       }
     } catch (e) {
       console.error("supplier email failed", e);

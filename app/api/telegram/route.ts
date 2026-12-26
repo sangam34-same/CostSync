@@ -6,6 +6,7 @@ import { BUTTON_CODES, answerCallback, downloadFile, money, sendOwner } from "@/
 import { audit } from "@/lib/audit";
 import { addJudge, codeMatches, isJudgeChat, joinCode, removeJudge } from "@/lib/judges";
 import { escapeHtml } from "@/lib/telegram";
+import { MAX_FILE_BYTES, billFile } from "@/lib/bill-file";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // a long price list needs several seconds per product
@@ -18,7 +19,7 @@ type TgMessage = {
   text?: string;
   caption?: string;
   photo?: { file_id: string; file_size?: number; width: number }[];
-  document?: { file_id: string; mime_type?: string; file_name?: string };
+  document?: { file_id: string; mime_type?: string; file_name?: string; file_size?: number };
 };
 type TgUpdate = {
   update_id: number;
@@ -27,7 +28,7 @@ type TgUpdate = {
 };
 
 const HELP =
-  "Send me a supplier price update as text, a photo of a bill, or a PDF. " +
+  "Got a paper bill? Send me a clear photo of it. You can also send a PDF bill, or type the supplier price update. " +
   "I will propose new prices and wait for you to tap Approve, Split, Keep or Decline.";
 
 /** Telegram webhook. Answers 200 at once; the work continues in after(). */
@@ -100,18 +101,14 @@ async function feedPipeline(msg: TgMessage, chat: number) {
   }
 
   if (msg.document) {
-    const mime = (msg.document.mime_type ?? "").toLowerCase();
-    const name = (msg.document.file_name ?? "").toLowerCase();
-    if (mime === "application/pdf" || name.endsWith(".pdf")) {
-      const { base64 } = await downloadFile(msg.document.file_id);
-      await sendOwner("📄 Reading the PDF…", {}, chat);
-      await processSupplierInput({ kind: "pdf", base64 }, "Telegram PDF", chat);
-    } else if (mime.startsWith("image/")) {
-      const { base64 } = await downloadFile(msg.document.file_id);
-      await processSupplierInput({ kind: "image", base64, mime }, "Telegram image file", chat);
-    } else {
-      await sendOwner("I can read text, photos and PDFs. That file type is not supported.", {}, chat);
+    const file = billFile(msg.document.mime_type, msg.document.file_name);
+    if (!file) return void (await sendOwner("I can read text, photos and PDFs. That file type is not supported.", {}, chat));
+    if ((msg.document.file_size ?? 0) > MAX_FILE_BYTES) {
+      return void (await sendOwner("That file is too big for me. Please send one under 15 MB, or a photo of the bill.", {}, chat));
     }
+    const { base64 } = await downloadFile(msg.document.file_id);
+    await sendOwner(file.kind === "pdf" ? "📄 Reading the PDF bill…" : "📷 Reading the bill photo…", {}, chat);
+    await processSupplierInput({ ...file, base64 }, file.kind === "pdf" ? "Telegram PDF" : "Telegram image file", chat);
     return;
   }
 

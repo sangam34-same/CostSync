@@ -50,6 +50,17 @@ items, cases, bundles, other sizes and offers outside 60% to 160% of the shop pr
 market price is the middle (median) price of what is left, and needs at least 3 similar offers;
 otherwise the card says that too few or none were found.
 
+## Paper bills and PDFs
+
+- **Paper bill:** the owner photographs it and sends the photo to the Telegram bot.
+- **PDF bill:** send the file to the same bot. PDFs with text and scanned PDFs both work (up to 15 MB).
+- **Email:** PDFs and photos attached to a supplier email are read too, up to 5 files per email. Pictures under
+  25 KB are treated as signature logos and skipped. A change found in both the body and a file makes one card.
+
+All of them follow the same steps as a typed message. The price of one unit is used, not the line total. A photo
+or scan has no text to check the AI against, so its card asks the owner to check the cost on the bill, and points
+out an unusually big change (40% or more). File rules are in `lib/bill-file.ts`.
+
 ## Rules the code enforces
 
 - **No price changes without the owner.** Each Telegram card (or the owner panel) offers:
@@ -64,7 +75,8 @@ otherwise the card says that too few or none were found.
   margin allows, Approve, Split and Keep stay just under the cheapest similar offer found. Market is the
   exception: it is the typical price, so it can be above the cheapest one.
 - **The AI only reads.** All arithmetic is in `lib/pricing.ts`, `lib/decisions.ts` and `lib/psychology.ts`.
-  A price is used only if it appears in the exact line the AI quotes, and that line is in the message.
+  A price is used only if it appears in the exact line the AI quotes, and that line is in the message
+  (photos and scans have no text, so there the owner is asked to check).
 - **One decision per card.** The decision, product update, price history and audit row are one SQL
   statement, so a double tap cannot apply twice. Cards expire after `PENDING_EXPIRY_HOURS` (48).
 - **Currency is converted, never guessed** (`FX_RATES`). Competitor prices in other currencies are converted too.

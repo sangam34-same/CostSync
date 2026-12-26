@@ -50,10 +50,14 @@ export const change = (from: number, to: number) => {
   return pct === 0 ? "no change" : `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)}%`;
 };
 
+/** A cost change this large, read from a picture, is more likely a misread number. */
+const BIG_CHANGE_PCT = 40;
+
 /**
  * The approval card, kept to what the owner needs to decide: the supplier's change, the updated
  * price CostSync suggests, and the market price of similar products. The rivals and the supplier's
  * exact line fold into an expandable section. With a status line it becomes a short receipt.
+ * `fromPicture`: the cost was read from a photo or scan, so there was no text to check it against.
  */
 export function cardText(
   p: Pick<PendingChange, "sku" | "oldCost" | "newCost" | "oldPrice" | "proposedPrice" | "source"> & Partial<Pick<PendingChange, "supplier" | "quote" | "options">>,
@@ -61,6 +65,7 @@ export function cardText(
   market: MarketResult | null,
   statusLine?: string,
   minMarginPct?: number,
+  fromPicture = false,
 ): string {
   const lines = [
     `<b>${escapeHtml(productName)}</b> · <code>${escapeHtml(p.sku)}</code>`,
@@ -68,6 +73,10 @@ export function cardText(
   ];
   if (statusLine) return [...lines, "", statusLine].join("\n");
 
+  if (fromPicture) {
+    const big = Math.abs(pctChange(p.oldCost, p.newCost)) >= BIG_CHANGE_PCT;
+    lines.push(`📷 <b>Read from a picture.</b> Please check the cost on the bill${big ? ": this is an unusually big change" : ""}.`);
+  }
   const rec = p.options?.pass;
   lines.push(`Shop price now: ${money(p.oldPrice)}`, "");
   lines.push(`💰 <b>Updated price: ${money(rec?.price ?? p.proposedPrice)}</b>${rec ? ` · ${rec.marginPct.toFixed(1)}% margin` : ""}`);

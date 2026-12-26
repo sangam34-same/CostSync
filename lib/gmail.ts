@@ -5,6 +5,7 @@
  */
 import { requireEnv, settings } from "./env";
 import type { SupplierInput } from "./extract";
+import { MAX_FILES_PER_EMAIL, emailBillFile } from "./bill-file";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -194,16 +195,15 @@ async function readInputs(token: string, id: string, from: string, subject: stri
   const body = plain ? b64url(plain.body!.data!).toString("utf8") : html ? stripHtml(b64url(html.body!.data!).toString("utf8")) : "";
   if (body.trim()) inputs.push({ kind: "text", text: `Subject: ${subject}\nFrom: ${from}\n\n${body}` });
 
+  let files = 0;
   for (const p of parts) {
-    if (!p.filename || !p.body?.attachmentId) continue;
-    if ((p.body.size ?? 0) > 15 * 1024 * 1024) continue;
-    const mime = (p.mimeType ?? "").toLowerCase();
-    const isPdf = mime === "application/pdf" || p.filename.toLowerCase().endsWith(".pdf");
-    const isImage = mime.startsWith("image/");
-    if (!isPdf && !isImage) continue;
+    if (!p.body?.attachmentId || files >= MAX_FILES_PER_EMAIL) continue;
+    const file = emailBillFile(p.mimeType, p.filename, p.body.size ?? 0);
+    if (!file) continue;
+    files++;
     const att = await gget<{ data: string }>(token, `/messages/${id}/attachments/${p.body.attachmentId}`);
     const base64 = b64url(att.data).toString("base64");
-    inputs.push(isPdf ? { kind: "pdf", base64 } : { kind: "image", base64, mime });
+    inputs.push({ ...file, base64, name: p.filename || undefined });
   }
   return inputs;
 }

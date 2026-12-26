@@ -10,6 +10,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { env, settings } from "./env";
 import type { SupplierInput } from "./extract";
+import { MAX_FILES_PER_EMAIL, emailBillFile } from "./bill-file";
 import {
   ANY_SENDER,
   DEMO_MAX_PER_CHECK,
@@ -18,8 +19,6 @@ import {
   supplierQuery,
   type SupplierEmail,
 } from "./gmail";
-
-const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 
 export const imapReady = () => !!env("GMAIL_USER") && !!env("GMAIL_APP_PASSWORD");
 
@@ -96,14 +95,13 @@ export async function listSupplierEmailsImap(
         const inputs: SupplierInput[] = [];
         const body = (mail.text ?? "").trim();
         if (body) inputs.push({ kind: "text", text: `Subject: ${subject}\nFrom: ${from}\n\n${body}` });
+        let files = 0;
         for (const a of mail.attachments ?? []) {
-          if (!a.content || a.size > MAX_ATTACHMENT_BYTES) continue;
-          const mime = (a.contentType ?? "").toLowerCase();
-          const isPdf = mime === "application/pdf" || (a.filename ?? "").toLowerCase().endsWith(".pdf");
-          const isImage = mime.startsWith("image/") && a.contentDisposition !== "inline";
-          if (!isPdf && !isImage) continue;
-          const base64 = a.content.toString("base64");
-          inputs.push(isPdf ? { kind: "pdf", base64 } : { kind: "image", base64, mime });
+          if (!a.content || files >= MAX_FILES_PER_EMAIL) continue;
+          const file = emailBillFile(a.contentType, a.filename, a.size);
+          if (!file) continue;
+          files++;
+          inputs.push({ ...file, base64: a.content.toString("base64"), name: a.filename || undefined });
         }
         emails.push({ id, from, subject, inputs });
       }

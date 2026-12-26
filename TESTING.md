@@ -26,6 +26,9 @@ Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm r
 | 11 | Open `/owner` logged out | Seller login prompt, no data |
 | 13 | Second Telegram account sends `/join CODE` to the bot (code is in Owner panel → Tools) | "You are in"; owner gets a "joined as demo judge" note. Send a supplier text from either account: both get the card, either can tap Approve; both cards turn into the receipt |
 | 12 | Owner panel → Overview after an order | Today / 7-day / overall profit, chart bar for today, insights; Products tab → click a row for its history; History tab lists each decision |
+| 14 | Send the bot a photo of a paper bill (product code or name, quantity, unit price) | "Reading the bill photo…", then a card per product that says "Read from a picture" |
+| 15 | Send the bot a PDF bill | "Reading the PDF bill…", then a card per product with the unit price, not the line total |
+| 16 | Email a bill as a PDF or photo with only "see attached" in the text | Cards from the file, and no extra "no price changes" note |
 
 ## Reset between rounds
 `npm run seed` (or `POST /api/owner/reset` with the owner key; the owner-panel button was removed). It clears proposals, orders, history, the activity

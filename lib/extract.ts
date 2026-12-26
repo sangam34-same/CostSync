@@ -42,6 +42,8 @@ Return ONLY a JSON object with this shape:
  "items": [{"code": string|null, "name": string, "new_cost": number|null, "pct_change": number|null, "quote": string}]}
 Rules:
 - One item per product with a price. In a price update or price list, every product line with a unit price counts, even when the old price is not given (the shop compares it with its own cost). Skip lines with no price at all.
+- On a bill or invoice, "new_cost" is the price of ONE unit, never the line total, the quantity, the tax or the invoice total. If a row shows only a total for several units, skip it.
+- In a photo or scan, skip a row whose price you cannot read clearly. Never guess a digit.
 - "new_cost" is the new unit cost as written. "pct_change" is a percent like 7.5 or -3 when only a change is given.
 - A line that gives only a percent change (for example "ABC-1 Widget: +6%" or "down 3%") IS a price change: include it with "pct_change" and "new_cost": null.
 - "quote" is the exact line (or table row) from the document the price was read from, copied character for character.
@@ -86,10 +88,11 @@ export function validateExtraction(raw: unknown): Extraction {
 
 export type SupplierInput =
   | { kind: "text"; text: string }
-  | { kind: "image"; base64: string; mime: string }
-  | { kind: "pdf"; base64: string };
+  | { kind: "image"; base64: string; mime: string; name?: string }
+  | { kind: "pdf"; base64: string; name?: string };
 
-async function pdfText(base64: string): Promise<string> {
+/** The text layer of a PDF. Empty for a scan. */
+export async function pdfText(base64: string): Promise<string> {
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(new Uint8Array(Buffer.from(base64, "base64")));
   const { text } = await extractText(pdf, { mergePages: true });

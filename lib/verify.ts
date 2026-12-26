@@ -27,7 +27,10 @@ export function verifyQuote(
   if (!quote) return { ok: false, reason: "no quoted line" };
   const value = item.new_cost ?? (item.pct_change != null ? Math.abs(item.pct_change) : null);
   if (value == null) return { ok: false, reason: "no price in the line" };
-  if (!numbersIn(quote).some((n) => Math.abs(n - value) < 0.005)) {
+  // A space is ambiguous: "4 187.49" can be 4187.49, or a bill's quantity 4 and unit price 187.49.
+  // Both readings are allowed.
+  const numbers = [...numbersIn(quote), ...quote.split(/\s+/).flatMap(numbersIn)];
+  if (!numbers.some((n) => Math.abs(n - value) < 0.005)) {
     return { ok: false, reason: `${value} is not in the quoted line` };
   }
   if (sourceText && !squash(sourceText).includes(squash(quote))) {

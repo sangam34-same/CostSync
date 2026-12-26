@@ -31,8 +31,21 @@ export type PipelineResult = {
 /** How many market searches run at once, so a long price list finishes inside the time limit. */
 const MARKET_BATCH = 5;
 
+/** For a message with several parts (an email with files), so the owner gets one card per change and no needless notes. */
+export type PartOptions = {
+  /** Do not say "no price changes found" for this part; the caller says it once for the whole message. */
+  quiet?: boolean;
+  /** Changes already proposed from this message. The same product at the same cost is not proposed twice. */
+  seen?: Set<string>;
+};
+
+/** True when nothing at all was found in a part: no change, no known product, no failed line, no error. */
+export const foundNothing = (r: PipelineResult) =>
+  !r.error && !r.proposals.length && !r.unchanged.length && !r.unmatched.length && !r.skipped.length;
+
 /** `replyTo`: the chat that sent the message (a judge); notes about it go there. Default: the owner. */
-export async function processSupplierInput(input: SupplierInput, source: string, replyTo?: number): Promise<PipelineResult> {
+export async function processSupplierInput(input: SupplierInput, source: string, replyTo?: number, part: PartOptions = {}): Promise<PipelineResult> {
+  const seen = part.seen ?? new Set<string>();
   const tell = (text: string) => sendOwner(text, {}, replyTo);
   const result: PipelineResult = { proposals: [], unchanged: [], unmatched: [], skipped: [] };
 
@@ -48,7 +61,12 @@ export async function processSupplierInput(input: SupplierInput, source: string,
   await audit("extracted", "agent", { source, supplier: extraction.supplier, items: extraction.items.length });
 
   if (extraction.items.length === 0) {
-    await tell(`ℹ️ Read a ${escapeHtml(source)} message but found no price changes.`);
+    if (part.quiet) return result;
+    await tell(
+      sourceText === null
+        ? "ℹ️ I could not find a product with a clear unit price in this picture. Nothing was changed.\nPlease send a sharp, straight photo that shows the product names and unit prices."
+        : `ℹ️ Read a ${escapeHtml(source)} message but found no price changes.`,
+    );
     return result;
   }
 
@@ -90,6 +108,9 @@ export async function processSupplierInput(input: SupplierInput, source: string,
       result.unchanged.push(product.sku);
       continue;
     }
+    const key = `${product.sku}:${newCost.toFixed(2)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     work.push({ line, product, newCost });
   }
 
@@ -142,7 +163,7 @@ export async function processSupplierInput(input: SupplierInput, source: string,
 
     try {
       const buttons = approvalButtons(pending.id, options);
-      const card = cardText(pending, product.name, market, undefined, product.minMarginPct);
+      const card = cardText(pending, product.name, market, undefined, product.minMarginPct, sourceText === null);
       const msg = await sendOwner(card, { reply_markup: buttons });
       if (msg) await setTelegramMessage(pending.id, msg.message_id);
       // Demo judges get the same card, so they can approve from their own Telegram.

@@ -3,7 +3,7 @@ import { env, requireEnv, settings } from "./env";
 import type { PendingChange } from "./schema";
 import type { MarketResult } from "./market";
 import { pctChange } from "./pricing";
-import type { Decision, PriceOptions } from "./decisions";
+import { offeredChoices, type Decision, type PriceOptions } from "./decisions";
 
 const api = (method: string) => `https://api.telegram.org/bot${requireEnv("TELEGRAM_BOT_TOKEN")}/${method}`;
 
@@ -78,13 +78,25 @@ export function cardText(
     lines.push(`📷 <b>Read from a picture.</b> Please check the cost on the bill${big ? ": this is an unusually big change" : ""}.`);
   }
   const rec = p.options?.pass;
-  lines.push(`Shop price now: ${money(p.oldPrice)}`, "");
-  lines.push(`💰 <b>Updated price: ${money(rec?.price ?? p.proposedPrice)}</b>${rec ? ` · ${rec.marginPct.toFixed(1)}% margin` : ""}`);
+  // What one sale earns at a price, after the new cost (prices include VAT).
+  const profit = (price: number) => {
+    const n = price / (1 + settings.vatPct() / 100) - p.newCost;
+    return n < 0 ? `${money(-n)} loss each` : `${money(n)} profit each`;
+  };
+  lines.push(`Shop price now: ${money(p.oldPrice)} · ${profit(p.oldPrice)}`, "");
+  lines.push(`💰 <b>Updated price: ${money(rec?.price ?? p.proposedPrice)}</b>${rec ? ` · ${profit(rec.price)}` : ""}`);
   if (rec?.adjusted) lines.push(`<i>${escapeHtml(rec.adjusted)}</i>`);
 
   if (market?.typical != null) {
     lines.push(`📊 <b>Market price: ${money(market.typical)}</b> · ${market.count} similar, ${money(market.lowest!)} to ${money(market.highest!)}`);
-    if (!p.options?.market && minMarginPct != null) lines.push(`<i>Selling at the market price would leave less than your ${minMarginPct}% minimum margin.</i>`);
+    const m = p.options?.market;
+    const offered = !!p.options && offeredChoices(p.options).includes("market");
+    // Cards made before the safe price existed have no market option when the market price is too low.
+    const tooLow = p.options && (!m || !!m.adjusted);
+    const belowCost = market.typical / (1 + settings.vatPct() / 100) < p.newCost;
+    const why = belowCost ? "That is below the supplier's price, so it is not suggested." : `Too low for your ${minMarginPct ?? 0}% minimum margin.`;
+    if (m && offered) lines.push(tooLow ? `<i>${why} Closest safe price: ${money(m.price)} · ${profit(m.price)}</i>` : `<i>At ${money(m.price)}: ${profit(m.price)}</i>`);
+    else if (tooLow && minMarginPct != null) lines.push(`<i>${why}</i>`);
   } else if (market?.lowest != null) {
     lines.push(`📊 Market price: only ${market.count ?? market.offers.length} similar found, from ${money(market.lowest)}`);
   } else {
@@ -107,20 +119,17 @@ type ButtonStyle = "success" | "primary" | "danger";
 type Button = { text: string; callback_data: string; style?: ButtonStyle };
 
 /**
- * Buttons: the updated price on its own green row; the market price (or, without one, the halfway
- * price) and today's price in blue; decline in red. Options with the same price are merged.
+ * Buttons: the updated price on its own green row; one clearly different alternative and today's
+ * price in blue; decline in red. offeredChoices() decides which prices are worth a button.
  */
 export const approvalButtons = (key: string, options?: PriceOptions | null): { inline_keyboard: Button[][] } => {
   const price = (d: Decision) => (options?.[d] ? money(options[d].price) : "");
-  const same = (a: Decision, b: Decision) => !!options?.[a] && !!options[b] && Math.abs(options[a].price - options[b].price) < 0.005;
-
+  const choices = options ? offeredChoices(options) : (["pass", "split", "absorb"] as Decision[]);
   const second: Button[] = [];
-  const keepIsMarket = same("absorb", "market");
-  if (options?.market) {
-    if (!same("market", "pass") && !keepIsMarket) second.push({ text: `Market  ${price("market")}`, callback_data: `mk:${key}`, style: "primary" });
-  } else if (!same("split", "pass")) second.push({ text: `Split  ${price("split")}`, callback_data: `sp:${key}`, style: "primary" });
-  if (!same("absorb", "pass") && (options?.market || !same("absorb", "split")))
-    second.push({ text: `Keep  ${price("absorb")}${keepIsMarket ? " (market)" : ""}`, callback_data: `ab:${key}`, style: "primary" });
+  if (choices.includes("market")) second.push({ text: `${options?.market?.adjusted ? "Near market" : "Market"}  ${price("market")}`, callback_data: `mk:${key}`, style: "primary" });
+  if (choices.includes("split")) second.push({ text: `Split  ${price("split")}`, callback_data: `sp:${key}`, style: "primary" });
+  // When today's price is too low for the new cost, this button is the lowest price allowed.
+  if (choices.includes("absorb")) second.push({ text: `${options?.absorb.adjusted?.startsWith("raised") ? "Lowest" : "Keep"}  ${price("absorb")}`.trimEnd(), callback_data: `ab:${key}`, style: "primary" });
   return {
     inline_keyboard: [
       [{ text: `✓  Approve ${price("pass")}`.trimEnd(), callback_data: `pa:${key}`, style: "success" }],

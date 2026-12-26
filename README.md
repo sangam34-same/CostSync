@@ -32,10 +32,11 @@ A plain Telegram message with only what the owner needs to decide (example):
 ```
 Wireless Headphones · ELX-1005
 Supplier cost: $178.56 → $187.49 (▲ 5%)
-Shop price now: $249.99
+Shop price now: $249.99 · $62.50 profit each
 
-💰 Updated price: $262.99 · 28.7% margin
+💰 Updated price: $262.99 · $75.50 profit each
 📊 Market price: $302.65 · 6 similar, $195.21 to $399.00
+At $302.99: $115.50 profit each
 
 [ ✓ Approve $262.99 ]
 [ Market $302.99 ] [ Keep $249.99 ]
@@ -66,11 +67,15 @@ out an unusually big change (40% or more). File rules are in `lib/bill-file.ts`.
 - **No price changes without the owner.** Each Telegram card (or the owner panel) offers:
   - **Approve**: the updated price. Cost up: the price moves in proportion, keeping today's margin.
     Cost down: the price drops by exactly the saving, keeping today's profit per unit.
-  - **Market**: the market price. Offered only when it keeps the minimum margin; otherwise the card says why not.
-  - **Split**: halfway between today's price and the updated one. On Telegram it takes the place of Market
-    when there is no market option; the owner panel always has it.
+  - **Market**: the market price. When that is too low for the minimum margin, it becomes **Near market**:
+    the closest price that still keeps the margin.
+  - **Split**: halfway between today's price and the updated one, when there is no useful market price.
+  - Only one of Market and Split is shown, and only when it is at least 5% away from both other prices, so
+    every button is a real choice. The card shows the profit per item at each price.
   - **Keep**: today's price stays (raised only if it would break the minimum margin); the stored cost is updated.
   - **Decline**: nothing changes, not even the stored cost.
+- **Never below the supplier's price.** Every suggested price covers the new supplier cost plus the minimum
+  margin. A market price below the supplier's price is shown for information only, and the card says so.
 - **Profit first, then competitors.** No option is ever below the product's minimum margin; when the
   margin allows, Approve, Split and Keep stay just under the cheapest similar offer found. Market is the
   exception: it is the typical price, so it can be above the cheapest one.

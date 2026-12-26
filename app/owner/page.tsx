@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import BackButton from "../components/BackButton";
 import type { Dashboard } from "@/lib/owner-insights";
+import { offeredChoices, type PriceOptions } from "@/lib/decisions";
 import { HistoryTab, Overview, ProductsTab } from "./Dashboard";
 import Judges from "./Judges";
 import "./owner.css";
@@ -36,6 +37,11 @@ const CHOICES = [
   { action: "split", label: "Split", cls: "primary" },
   { action: "absorb", label: "Keep", cls: "" },
 ] as const;
+/** The same choices as the Telegram buttons. Proposals from before the choices existed show the plain three. */
+const choicesFor = (p: Pending) => {
+  const offered = p.options ? offeredChoices(p.options as PriceOptions) : ["pass", "split", "absorb"];
+  return CHOICES.filter((c) => offered.includes(c.action));
+};
 const TABS: [Tab, string][] = [
   ["overview", "Overview"],
   ["approvals", "Approvals"],
@@ -230,7 +236,7 @@ export default function OwnerPanel() {
                   <td>
                     <div className="muted">now {p.oldPrice.toFixed(2)}</div>
                     {p.options
-                      ? CHOICES.filter((c) => p.options![c.action]).map((c) => (
+                      ? choicesFor(p).map((c) => (
                           <div key={c.action}>
                             {c.label}: <b>{p.options![c.action]!.price.toFixed(2)}</b>{" "}
                             <span className="muted" style={{ color: p.options![c.action]!.belowMin ? "var(--bad)" : undefined }}>
@@ -250,7 +256,7 @@ export default function OwnerPanel() {
                   <td className="muted">{p.source}</td>
                   <td>
                     <div className="row">
-                      {CHOICES.filter((c) => c.action !== "market" || p.options?.market).map((c) => (
+                      {choicesFor(p).map((c) => (
                         <button key={c.action} className={c.cls} disabled={!!busy} onClick={() => act(p.id, () => call("/api/owner/pending", { method: "POST", body: JSON.stringify({ id: p.id, action: c.action }) }), () => `${c.label}: done.`)}>
                           {c.label}
                         </button>

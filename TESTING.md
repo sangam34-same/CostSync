@@ -16,7 +16,7 @@ Live site: https://costsync.vercel.app · run `npm test` (unit tests) and `npm r
 | 1 | Email your Gmail from another address, subject "New price list", lines like `- ELX-1010 Mechanical Keyboard: +4%` | Within ~20 s (a shop page open) a card per product on Telegram; unknown products get a "Not in your catalogue" note |
 | 2 | Email something unrelated (newsletter, lunch invite) | Nothing on Telegram (the AI gatekeeper skips it) |
 | 3 | Tap **Approve** on a card | Pop-up confirmation, the card turns into a short receipt, the shop price changes |
-| 4 | Tap **Market** or **Split** (the card shows one of them), **Keep**, **Decline** on other cards | Market = typical price of similar products, Split = halfway, Keep = price unchanged, Decline = nothing changes |
+| 4 | Tap **Market** or **Split** (the card shows at most one of them, only when its price is clearly different), **Keep**, **Decline** on other cards | Market = typical price of similar products, Split = halfway, Keep = price unchanged, Decline = nothing changes |
 | 5 | Tap a button on an already-decided card | "Already approved/declined" |
 | 6 | Shop: copy the offer code, add a product, check out | Code pre-filled, 10% off, order saved, stock drops, Telegram order notice |
 | 7 | Use the same code again | "That code has already been used" |

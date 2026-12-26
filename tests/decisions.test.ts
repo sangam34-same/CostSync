@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isDecision, priceGuard, priceOptions } from "@/lib/decisions";
+import { MIN_GAP_PCT, isDecision, offeredChoices, priceGuard, priceOptions } from "@/lib/decisions";
 import { endingBelow } from "@/lib/psychology";
+import { SEED_PRODUCTS } from "@/lib/seed-data";
 
 describe("endingBelow", () => {
   it("finds the highest price with the ending strictly under a limit", () => {
@@ -76,39 +77,43 @@ describe("Telegram card", () => {
     offerLabel: null, source: "pasted email", supplier: "Al Noor", quote: "ELX-1001 Nova X Smartphone: EUR 470.00", options,
   };
   it("has four buttons with prices and short callback data", () => {
-    const kb = approvalButtons("abc12345", options).inline_keyboard.flat();
+    const wide = priceOptions({ ...base, oldPrice: 619.99, proposedPrice: 749.99, newCost: 470 });
+    const kb = approvalButtons("abc12345", wide).inline_keyboard.flat();
     expect(kb.map((b) => b.callback_data)).toEqual(["pa:abc12345", "sp:abc12345", "ab:abc12345", "rj:abc12345"]);
     expect(kb[0].text).toContain("Approve");
     expect(kb[3].text).toBe("Decline");
     expect(kb.map((b) => b.style)).toEqual(["success", "primary", "primary", "danger"]);
-    expect(kb[0].text).toContain("659.99");
-    expect(kb[2].text).toContain("616.99");
+    expect(kb[0].text).toContain("749.99");
+    expect(kb[2].text).toContain("Keep  $619.99");
     for (const b of kb) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
   });
   it("maps every button code, keeping old approve cards working", () => {
     expect(BUTTON_CODES.ap).toBe("pass");
     expect(BUTTON_CODES.rj).toBe("reject");
   });
-  const market = { source: "live" as const, offers: [{ seller: "Best Buy", price: 639.99, currency: "USD", title: "Pixel phone" }], lowest: 620, highest: 700, typical: 639.5, count: 9 };
-  const withMarket = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, typicalMarket: 639.5 });
+  const market = { source: "live" as const, offers: [{ seller: "Best Buy", price: 639.99, currency: "USD", title: "Pixel phone" }], lowest: 620, highest: 800, typical: 729.5, count: 9 };
+  const withMarket = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, typicalMarket: 729.5 });
   it("shows the updated price, the market price and the quoted line", () => {
     const t = cardText({ ...pending, options: withMarket }, "Nova X Smartphone", market, undefined, 20);
     expect(t).toContain("Updated price: $659.99");
-    expect(t).toContain("Market price: $639.50");
-    expect(t).toContain("9 similar, $620.00 to $700.00");
+    expect(t).toContain("Market price: $729.50");
+    expect(t).toContain("9 similar, $620.00 to $800.00");
+    expect(t).toContain("At $729.99");
+    expect(t).toContain("$189.99 profit each"); // 659.99 - 470, no VAT set here
     expect(t).toContain("Supplier wrote");
     expect(t.split("<blockquote")[0].trim().split("\n").length).toBeLessThanOrEqual(7);
   });
   it("has a button for the market price", () => {
     const kb = approvalButtons("k1", withMarket).inline_keyboard.flat();
     expect(kb.map((b) => b.callback_data)).toEqual(["pa:k1", "mk:k1", "ab:k1", "rj:k1"]);
-    expect(kb[1].text).toContain("639.99");
+    expect(kb[1].text).toContain("Market  $729.99");
     expect(BUTTON_CODES.mk).toBe("market");
   });
   it("never offers a market price below the minimum margin, and says why", () => {
     const low = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, typicalMarket: 500 });
-    expect(low.market).toBeUndefined();
-    expect(cardText({ ...pending, options: low }, "Nova X Smartphone", { ...market, typical: 500 }, undefined, 20)).toContain("less than your 20% minimum margin");
+    expect(low.market!.price).toBe(616.99); // the floor, not 500
+    expect(low.market!.adjusted).toContain("minimum margin");
+    expect(cardText({ ...pending, options: low }, "Nova X Smartphone", { ...market, typical: 500 }, undefined, 20)).toContain("Too low for your 20% minimum margin");
   });
   it("says so when nothing similar was found", () => {
     expect(cardText(pending, "Nova X Smartphone", null, undefined, 20)).toContain("no similar products found");
@@ -118,6 +123,41 @@ describe("Telegram card", () => {
     expect(t).not.toContain("<pre>");
     expect(t).not.toContain("blockquote");
     expect(t).toContain("shop price now");
+  });
+  it("offers the closest safe price when the market price is too low", () => {
+    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 249.99, proposedPrice: 262.99, newCost: 187.49, typicalMarket: 210 });
+    const kb = approvalButtons("k1", o).inline_keyboard.flat().map((b) => b.text.replace(/\s+/g, " "));
+    expect(kb).toEqual(["✓ Approve $262.99", "Near market $234.99", "Keep $249.99", "Decline"]);
+  });
+  it("says so when the market price is below the supplier's price, and does not suggest it", () => {
+    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 64.99, proposedPrice: 77.99, newCost: 55.7, typicalMarket: 48 });
+    const t = cardText({ ...pending, oldCost: 46.42, newCost: 55.7, oldPrice: 64.99, options: o }, "Keyboard", { ...market, typical: 48 }, undefined, 20);
+    expect(t).toContain("below the supplier's price, so it is not suggested");
+    expect(approvalButtons("k1", o).inline_keyboard.flat().some((b) => b.text.includes("48"))).toBe(false);
+  });
+  it("never suggests a price below the supplier's price, even with no minimum margin set", () => {
+    for (const vatPct of [0, 5, 20]) for (const ending of [".99", ".95", ".90", "9", "whole"]) for (const minMarginPct of [0, 5, 20, 60])
+      for (const newCost of [0.4, 9.99, 30.56, 187.49, 1250]) for (const old of [0.2, 0.9, 1, 1.4, 3]) for (const m of [null, 0.1, 0.8, 1, 1.5]) for (const low of [null, 0.05, 0.9, 1.2]) {
+        const o = priceOptions({ vatPct, ending, minMarginPct, newCost, oldPrice: newCost * old, proposedPrice: newCost * old, typicalMarket: m && newCost * m, lowestMarket: low && newCost * low });
+        // Shelf prices include VAT, so the cost is compared with VAT added.
+        for (const c of Object.values(o)) if (c.price < newCost * (1 + vatPct / 100) - 0.006) throw new Error(JSON.stringify({ vatPct, ending, minMarginPct, newCost, old, m, low, price: c.price }));
+      }
+  });
+  it("leaves out a middle price that is nearly the same as another button", () => {
+    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 39.99, proposedPrice: 42.99, newCost: 30.56, typicalMarket: 34.84 });
+    expect(offeredChoices(o)).toEqual(["pass", "absorb"]);
+  });
+  it("never shows a middle price close to another, or any price under the minimum margin", () => {
+    for (const p of SEED_PRODUCTS) for (const up of [-0.1, 0.03, 0.08, 0.2, 0.5]) for (const m of [null, 0.65, 0.9, 1.05, 1.3, 1.55]) {
+      const newCost = p.cost * (1 + up);
+      const o = priceOptions({ vatPct: 0, minMarginPct: p.minMarginPct ?? 20, ending: ".99", oldPrice: p.price, proposedPrice: Math.floor(p.price * (1 + up)) + 0.99, newCost, typicalMarket: m && p.price * m });
+      const c = offeredChoices(o);
+      const prices = c.map((d) => o[d]!.price);
+      expect(new Set(prices).size).toBe(prices.length);
+      for (const d of c) expect(o[d]!.belowMin).toBe(false);
+      const mid = c.find((d) => d === "market" || d === "split");
+      if (mid) for (const d of c) if (d !== mid) expect((Math.abs(o[d]!.price - o[mid]!.price) / Math.min(o[d]!.price, o[mid]!.price)) * 100).toBeGreaterThanOrEqual(MIN_GAP_PCT);
+    }
   });
   it("merges buttons that land on the same price", () => {
     const flat = priceOptions({ ...base, oldPrice: 99.99, proposedPrice: 99.99, newCost: 60 });

@@ -3,7 +3,8 @@
  *  - pass:   charge the full new price (cost change passed on to the customer)
  *  - split:  meet halfway between the old and the new price
  *  - absorb: keep the old price; the shop takes the cost change in its margin
- *  - market: charge the market price (middle price of similar products), offered when it keeps the margin
+ *  - market: charge the market price (middle price of similar products); when that would break the
+ *            minimum margin, the lowest price that still keeps it (the closest safe price to the market)
  *  - reject: (handled elsewhere) nothing changes, not even the stored cost
  * Each option carries the margin it leaves, so the card can warn below the minimum.
  */
@@ -30,7 +31,7 @@ export type PriceOption = {
   /** Why the guard moved this option from its plain value, e.g. "raised to keep 20% margin". */
   adjusted?: string | null;
 };
-/** "market" is missing when there is no market price, or when it would break the minimum margin. */
+/** "market" is missing when there is no market price. `adjusted` is set when it was raised to keep the margin. */
 export type PriceOptions = Record<"pass" | "split" | "absorb", PriceOption> & { market?: PriceOption };
 
 export function isDecision(v: unknown): v is Decision {
@@ -108,15 +109,34 @@ export function priceOptions(input: {
   };
   const options: PriceOptions = { pass: make(proposedPrice), split: make(split), absorb: make(oldPrice) };
   const market = input.typicalMarket ? applyEnding(input.typicalMarket, ending) : null;
-  if (market != null && market >= guard.floor) {
+  if (market != null) {
+    const price = Math.max(market, guard.floor);
     options.market = {
-      price: market,
-      marginPct: marginPct(market, newCost, vatPct),
+      price,
+      marginPct: marginPct(price, newCost, vatPct),
       belowMin: false,
-      label: offerLabel({ oldPrice, newPrice: market, lowestMarket }),
-      belowMarket: guard.lowestMarket == null ? null : market < guard.lowestMarket,
-      adjusted: null,
+      label: offerLabel({ oldPrice, newPrice: price, lowestMarket }),
+      belowMarket: guard.lowestMarket == null ? null : price < guard.lowestMarket,
+      adjusted: price > market ? `raised to keep the ${minMarginPct}% minimum margin` : null,
     };
   }
   return options;
+}
+
+/** A third price is offered only when it is at least this far (percent) from the other two. */
+export const MIN_GAP_PCT = 5;
+
+/**
+ * The prices worth asking about, in button order: the updated price, one clear alternative, and
+ * today's price. The alternative is the market price, or else the halfway price, and only when it
+ * is clearly different from both others: nearly equal prices are not a real choice.
+ */
+export function offeredChoices(options: PriceOptions): Decision[] {
+  const { pass, absorb } = options;
+  const far = (a: number, b: number) => (Math.abs(a - b) / Math.min(a, b)) * 100 >= MIN_GAP_PCT;
+  const middle = (["market", "split"] as const).find((d) => options[d] && far(options[d].price, pass.price) && far(options[d].price, absorb.price));
+  const choices: Decision[] = ["pass"];
+  if (middle) choices.push(middle);
+  if (Math.abs(pass.price - absorb.price) >= 0.005) choices.push("absorb");
+  return choices;
 }

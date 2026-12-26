@@ -8,7 +8,7 @@ import { HistoryTab, Overview, ProductsTab } from "./Dashboard";
 import Judges from "./Judges";
 import "./owner.css";
 
-type PriceOption = { price: number; marginPct: number; belowMin: boolean; label: string | null; belowMarket?: boolean | null; adjusted?: string | null };
+type PriceOption = { price: number; marginPct: number; belowMin: boolean; label: string | null; belowMarket?: boolean | null; adjusted?: string | null; reason?: string | null; byAi?: boolean };
 type Pending = {
   id: string;
   sku: string;
@@ -32,7 +32,7 @@ type Pending = {
 };
 
 const CHOICES = [
-  { action: "pass", label: "Approve", cls: "good" },
+  { action: "pass", label: "Best price", cls: "good" },
   { action: "market", label: "Market price", cls: "primary" },
   { action: "split", label: "Split", cls: "primary" },
   { action: "absorb", label: "Keep", cls: "" },
@@ -244,6 +244,7 @@ export default function OwnerPanel() {
                             </span>
                             {p.options![c.action]!.belowMarket === true && <span className="muted"> · under competitors ✅</span>}
                             {p.options![c.action]!.belowMarket === false && <span className="muted"> · not under competitors</span>}
+                            {p.options![c.action]!.reason && <div className="muted" style={{ fontSize: 12 }}>{p.options![c.action]!.byAi ? "🤖 AI: " : "💡 "}{p.options![c.action]!.reason}</div>}
                             {p.options![c.action]!.adjusted && (
                               <div className="muted" style={{ fontSize: 12 }}>{p.options![c.action]!.adjusted}</div>
                             )}

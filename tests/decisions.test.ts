@@ -95,10 +95,10 @@ describe("Telegram card", () => {
   const withMarket = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, typicalMarket: 729.5 });
   it("shows the updated price, the market price and the quoted line", () => {
     const t = cardText({ ...pending, options: withMarket }, "Nova X Smartphone", market, undefined, 20);
-    expect(t).toContain("Updated price: $659.99");
+    expect(t).toContain("Best price: $659.99");
     expect(t).toContain("Market price: $729.50");
     expect(t).toContain("9 similar, $620.00 to $800.00");
-    expect(t).toContain("At $729.99");
+    expect(t).toContain("At $728.99");
     expect(t).toContain("$189.99 profit each"); // 659.99 - 470, no VAT set here
     expect(t).toContain("Supplier wrote");
     expect(t.split("<blockquote")[0].trim().split("\n").length).toBeLessThanOrEqual(7);
@@ -106,7 +106,7 @@ describe("Telegram card", () => {
   it("has a button for the market price", () => {
     const kb = approvalButtons("k1", withMarket).inline_keyboard.flat();
     expect(kb.map((b) => b.callback_data)).toEqual(["pa:k1", "mk:k1", "ab:k1", "rj:k1"]);
-    expect(kb[1].text).toContain("Market  $729.99");
+    expect(kb[1].text).toContain("Market  $728.99");
     expect(BUTTON_CODES.mk).toBe("market");
   });
   it("never offers a market price below the minimum margin, and says why", () => {

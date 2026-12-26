@@ -70,8 +70,8 @@ export const change = (from: number, to: number) => {
 const BIG_CHANGE_PCT = 40;
 
 /**
- * The approval card, kept to what the owner needs to decide: the supplier's change, the updated
- * price CostSync suggests, and the market price of similar products. The rivals and the supplier's
+ * The approval card, kept to what the owner needs to decide: the supplier's change, the best
+ * price CostSync suggests and why, and the market price of similar products. The rivals and the supplier's
  * exact line fold into an expandable section. With a status line it becomes a short receipt.
  * `fromPicture`: the cost was read from a photo or scan, so there was no text to check it against.
  */
@@ -100,8 +100,9 @@ export function cardText(
     return n < 0 ? `${money(-n)} loss each` : `${money(n)} profit each`;
   };
   lines.push(`Shop price now: ${money(p.oldPrice)} · ${profit(p.oldPrice)}`, "");
-  lines.push(`💰 <b>Updated price: ${money(rec?.price ?? p.proposedPrice)}</b>${rec ? ` · ${profit(rec.price)}` : ""}`);
-  if (rec?.adjusted) lines.push(`<i>${escapeHtml(rec.adjusted)}</i>`);
+  lines.push(`💰 <b>Best price: ${money(rec?.price ?? p.proposedPrice)}</b>${rec ? ` · ${profit(rec.price)}` : ""}`);
+  if (rec?.reason) lines.push(`${rec.byAi ? "🤖 AI: " : "💡 "}<i>${escapeHtml(rec.reason)}</i>`);
+  else if (rec?.adjusted) lines.push(`<i>${escapeHtml(rec.adjusted)}</i>`);
 
   if (market?.typical != null) {
     lines.push(`📊 <b>Market price: ${money(market.typical)}</b> · ${market.count} similar, ${money(market.lowest!)} to ${money(market.highest!)}`);
@@ -135,7 +136,7 @@ type ButtonStyle = "success" | "primary" | "danger";
 type Button = { text: string; callback_data: string; style?: ButtonStyle };
 
 /**
- * Buttons: the updated price on its own green row; one clearly different alternative and today's
+ * Buttons: the best price on its own green row; one clearly different alternative and today's
  * price in blue; decline in red. offeredChoices() decides which prices are worth a button.
  */
 export const approvalButtons = (key: string, options?: PriceOptions | null): { inline_keyboard: Button[][] } => {

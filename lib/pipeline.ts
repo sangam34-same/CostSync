@@ -2,7 +2,7 @@
  * processSupplierInput(): every channel (Gmail, Telegram photo/PDF/text, WhatsApp,
  * pasted demo email) ends here, so behaviour is identical whatever the source.
  *
- * read/extract -> match -> calculate -> market -> psychology -> save pending -> ask owner
+ * read/extract -> match -> new cost -> market -> best price -> save pending -> ask owner
  */
 import { eq } from "drizzle-orm";
 import { db, schema } from "./db";
@@ -10,8 +10,8 @@ import { settings } from "./env";
 import { audit } from "./audit";
 import { extractFromInput, type SupplierInput } from "./extract";
 import { matchLines } from "./match";
-import { newCostFrom, passOnPrice } from "./pricing";
-import { applyEnding } from "./psychology";
+import { newCostFrom } from "./pricing";
+import { chooseBestPrices } from "./best-price";
 import { checkMarket, type MarketResult } from "./market";
 import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
 import { priceOptions, type Decision } from "./decisions";
@@ -128,15 +128,31 @@ export async function processSupplierInput(input: SupplierInput, source: string,
     );
   }
 
+  // Code lists the safe prices (profitable, not above the market); the AI picks the best of them.
+  const best = await chooseBestPrices(
+    work.map(({ product, newCost }) => ({
+      sku: product.sku,
+      name: product.name,
+      oldPrice: product.price,
+      oldCost: product.cost,
+      newCost,
+      minMarginPct: product.minMarginPct,
+      unitsPerMonth: product.unitsPerMonth,
+      vatPct,
+      ending,
+      lowestMarket: markets.get(product.sku)!.lowest,
+      typicalMarket: markets.get(product.sku)!.typical,
+    })),
+  );
+
   for (const { line, product, newCost } of work) {
-    // Keep today's margin when the cost moves (never below the minimum margin).
-    const base = passOnPrice({ oldPrice: product.price, oldCost: product.cost, newCost, minMarginPct: product.minMarginPct, vatPct });
     const market = markets.get(product.sku)!;
+    const choice = best.get(product.sku)!;
     // Every option goes through the price guard: never below the minimum margin,
     // and under the lowest competitor whenever that margin allows it.
     const options = priceOptions({
       oldPrice: product.price,
-      proposedPrice: applyEnding(base, ending),
+      proposedPrice: choice.price,
       newCost,
       vatPct,
       minMarginPct: product.minMarginPct,
@@ -144,6 +160,8 @@ export async function processSupplierInput(input: SupplierInput, source: string,
       lowestMarket: market.lowest,
       typicalMarket: market.typical,
     });
+    options.pass.reason = choice.reason;
+    options.pass.byAi = choice.by === "ai";
     const proposed = options.pass.price;
     const label = options.pass.label;
 

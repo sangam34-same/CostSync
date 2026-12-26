@@ -218,7 +218,7 @@ export default async function ImpactPage() {
             <h2>Built to be trusted</h2>
             <ul className="im-rules">
               <li><b>Owner in control.</b> No price or cost changes without a tap. Proposals expire after 48 hours, and a newer cost replaces an older proposal.</li>
-              <li><b>AI reads, code calculates.</b> The model only extracts text into a validated schema; all arithmetic is tested code.</li>
+              <li><b>AI reads and advises, code sets the limits.</b> Tested code works out the safe prices: profitable and, when possible, not above the market. The AI picks the best one from that list and cannot invent a price.</li>
               <li><b>Quoted evidence.</b> Every price must appear in the exact line it came from, shown on the card for a two-second check.</li>
               <li><b>Exactly once.</b> A decision is one database statement; tapping twice changes nothing. Messages are never processed twice.</li>
               <li><b>Private by design.</b> Gmail access is read-only, and only supplier price updates are used. Public pages never show cost or margin per product.</li>

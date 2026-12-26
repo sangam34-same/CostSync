@@ -21,7 +21,8 @@ supplier email / Telegram / WhatsApp / pasted text
   → match products, convert currency, compute prices                        (lib/match.ts, lib/pricing.ts)
   → market price of similar products (Google Shopping via Serper)           (lib/market.ts)
   → price guard: never below the minimum margin, under rivals when possible (lib/decisions.ts)
-  → approval card on Telegram: updated price, market price, buttons to approve either   (lib/telegram.ts)
+  → AI picks the best of the safe prices and says why                       (lib/best-price.ts)
+  → approval card on Telegram: best price and why, market price, buttons         (lib/telegram.ts)
   → owner taps → shop price changes in one SQL statement                    (lib/pending.ts)
 ```
 
@@ -34,12 +35,13 @@ Wireless Headphones · ELX-1005
 Supplier cost: $178.56 → $187.49 (▲ 5%)
 Shop price now: $249.99 · $62.50 profit each
 
-💰 Updated price: $262.99 · $75.50 profit each
+💰 Best price: $262.99 · $75.50 profit each
+🤖 AI: Good profit while staying well below the market price.
 📊 Market price: $302.65 · 6 similar, $195.21 to $399.00
-At $302.99: $115.50 profit each
+At $301.99: $114.50 profit each
 
 [ ✓ Approve $262.99 ]
-[ Market $302.99 ] [ Keep $249.99 ]
+[ Market $301.99 ] [ Keep $249.99 ]
 [ Decline ]
 ```
 
@@ -69,8 +71,7 @@ out an unusually big change (40% or more). File rules are in `lib/bill-file.ts`.
 ## Rules the code enforces
 
 - **No price changes without the owner.** Each Telegram card (or the owner panel) offers:
-  - **Approve**: the updated price. Cost up: the price moves in proportion, keeping today's margin.
-    Cost down: the price drops by exactly the saving, keeping today's profit per unit.
+  - **Approve**: the best price (see below).
   - **Market**: the market price. When that is too low for the minimum margin, it becomes **Near market**:
     the closest price that still keeps the margin.
   - **Split**: halfway between today's price and the updated one, when there is no useful market price.
@@ -78,12 +79,17 @@ out an unusually big change (40% or more). File rules are in `lib/bill-file.ts`.
     every button is a real choice. The card shows the profit per item at each price.
   - **Keep**: today's price stays (raised only if it would break the minimum margin); the stored cost is updated.
   - **Decline**: nothing changes, not even the stored cost.
+- **Best price: AI chooses, code sets the limits** (`lib/best-price.ts`). Code lists the safe prices: each keeps the
+  minimum margin, none is above the market price, and none raises the price by more than the supplier did. The AI
+  picks the best one for the shop and its customers and gives a short reason. A price outside the list is refused,
+  and code picks (today's margin, up to the market price) when the AI is unavailable. When even the lowest
+  profitable price is above the market, that price is used and the card says so.
 - **Never below the supplier's price.** Every suggested price covers the new supplier cost plus the minimum
   margin. A market price below the supplier's price is shown for information only, and the card says so.
 - **Profit first, then competitors.** No option is ever below the product's minimum margin; when the
   margin allows, Approve, Split and Keep stay just under the cheapest similar offer found. Market is the
   exception: it is the typical price, so it can be above the cheapest one.
-- **The AI only reads.** All arithmetic is in `lib/pricing.ts`, `lib/decisions.ts` and `lib/psychology.ts`.
+- **The AI never makes up a number.** It reads messages and picks from the safe prices. All arithmetic is in `lib/pricing.ts`, `lib/decisions.ts` and `lib/psychology.ts`.
   A price is used only if it appears in the exact line the AI quotes, and that line is in the message
   (photos and scans have no text, so there the owner is asked to check).
 - **One decision per card.** The decision, product update, price history and audit row are one SQL

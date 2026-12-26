@@ -1,6 +1,6 @@
 /**
  * The owner's choices on a cost change. Pure functions.
- *  - pass:   charge the full new price (cost change passed on to the customer)
+ *  - pass:   charge the best price (lib/best-price.ts): profitable and not above the market price
  *  - split:  meet halfway between the old and the new price
  *  - absorb: keep the old price; the shop takes the cost change in its margin
  *  - market: charge the market price (middle price of similar products); when that would break the
@@ -30,6 +30,10 @@ export type PriceOption = {
   belowMarket?: boolean | null;
   /** Why the guard moved this option from its plain value, e.g. "raised to keep 20% margin". */
   adjusted?: string | null;
+  /** Why this is the best price, in one sentence (only on "pass"). */
+  reason?: string | null;
+  /** True when the AI picked this price from the safe prices; otherwise code did. */
+  byAi?: boolean;
 };
 /** "market" is missing when there is no market price. `adjusted` is set when it was raised to keep the margin. */
 export type PriceOptions = Record<"pass" | "split" | "absorb", PriceOption> & { market?: PriceOption };
@@ -108,7 +112,8 @@ export function priceOptions(input: {
     };
   };
   const options: PriceOptions = { pass: make(proposedPrice), split: make(split), absorb: make(oldPrice) };
-  const market = input.typicalMarket ? applyEnding(input.typicalMarket, ending) : null;
+  // Highest price with the shop's ending that is not above the market price.
+  const market = input.typicalMarket ? endingBelow(input.typicalMarket + 0.01, ending) : null;
   if (market != null) {
     const price = Math.max(market, guard.floor);
     options.market = {
@@ -128,13 +133,15 @@ export const MIN_GAP_PCT = 5;
 
 /**
  * The prices worth asking about, in button order: the updated price, one clear alternative, and
- * today's price. The alternative is the market price, or else the halfway price, and only when it
- * is clearly different from both others: nearly equal prices are not a real choice.
+ * today's price. The alternative is the market price, or the halfway price when no market price is
+ * known, and only when it is clearly different from both others: nearly equal prices are not a real choice.
  */
 export function offeredChoices(options: PriceOptions): Decision[] {
   const { pass, absorb } = options;
   const far = (a: number, b: number) => (Math.abs(a - b) / Math.min(a, b)) * 100 >= MIN_GAP_PCT;
-  const middle = (["market", "split"] as const).find((d) => options[d] && far(options[d].price, pass.price) && far(options[d].price, absorb.price));
+  const other = options.market ? "market" : "split";
+  const price = options[other]!.price;
+  const middle = far(price, pass.price) && far(price, absorb.price) ? other : null;
   const choices: Decision[] = ["pass"];
   if (middle) choices.push(middle);
   if (Math.abs(pass.price - absorb.price) >= 0.005) choices.push("absorb");

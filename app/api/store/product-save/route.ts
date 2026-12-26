@@ -4,7 +4,7 @@ import { db, schema } from "@/lib/db";
 import { isOwnerRequest, unauthorized } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { settings } from "@/lib/env";
-import { escapeHtml } from "@/lib/telegram";
+import { escapeHtml, notifyPriceChanged } from "@/lib/telegram";
 import { priceGuard } from "@/lib/decisions";
 import { lowestStoredPrice } from "@/lib/market";
 import { supersede } from "@/lib/pending";
@@ -134,5 +134,6 @@ export async function POST(req: Request) {
   }
 
   await audit(existing ? "product_updated" : "product_added", "owner", { fields: Object.keys(patch) }, row.sku);
+  if (existing) await notifyPriceChanged(row.name, existing.price, row.price);
   return Response.json({ ok: true, updated: !!existing, sku: row.sku, product: { sku: row.sku, name: row.name, price: row.price } });
 }

@@ -51,6 +51,10 @@ items, cases, bundles, other sizes and offers outside 60% to 160% of the shop pr
 market price is the middle (median) price of what is left, and needs at least 3 similar offers;
 otherwise the card says that too few or none were found.
 
+After every real price change on the website, from a Telegram tap, the owner panel or a product edit, the bot
+sends one short message: `Price changed on the website · Wireless Headphones: $249.99 → $262.99`. Keep and
+Decline send nothing when the price stays the same.
+
 ## Paper bills and PDFs
 
 - **Paper bill:** the owner photographs it and sends the photo to the Telegram bot.

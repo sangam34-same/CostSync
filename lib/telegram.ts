@@ -36,6 +36,22 @@ export async function sendOwner(text: string, extra: Record<string, unknown> = {
   });
 }
 
+/**
+ * One short message after a price has changed on the website. Nothing is sent when the price stayed
+ * the same. Never throws: the price is already saved, so a Telegram problem must not look like a failure.
+ */
+export async function notifyPriceChanged(name: string, from: number, to: number, chatIds: (number | undefined)[] = [undefined]) {
+  if (Math.abs(to - from) < 0.005) return;
+  const text = `🔔 <b>Price changed on the website</b>\n${escapeHtml(name)}: ${money(from)} → <b>${money(to)}</b>`;
+  for (const chat of chatIds) {
+    try {
+      await sendOwner(text, {}, chat);
+    } catch (e) {
+      console.warn("price change message failed", e);
+    }
+  }
+}
+
 const SYMBOL: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", INR: "₹", JPY: "¥" };
 
 /** €1,008.99 / AED 79.00: the shop currency as a short, readable amount. */

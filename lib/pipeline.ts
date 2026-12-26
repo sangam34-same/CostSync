@@ -17,7 +17,7 @@ import { convertCost, normaliseCurrency, verifyQuote } from "./verify";
 import { priceOptions, type Decision } from "./decisions";
 import { approve, createPending, reject, setTelegramMessage, type DecisionResult } from "./pending";
 import { copiesFor, listJudges, saveCopy } from "./judges";
-import { approvalButtons, cardText, editCard, escapeHtml, money, sendOwner } from "./telegram";
+import { approvalButtons, cardText, editCard, escapeHtml, money, notifyPriceChanged, sendOwner } from "./telegram";
 
 export type PipelineResult = {
   proposals: { pendingId: string; sku: string; oldPrice: number; proposedPrice: number }[];
@@ -216,7 +216,7 @@ export async function applyDecision(key: string, action: Action, actor: string):
   return action === "reject" ? reject(key, actor) : approve(key, actor, action);
 }
 
-/** Turns the Telegram card and every judge copy into a short receipt. Run it after replying. */
+/** Turns the Telegram card and every judge copy into a short receipt, then says that the shop price changed. Run it after replying. */
 export async function refreshDecidedCard(res: DecisionResult, action: Action, actor: string): Promise<void> {
   if (res.ok) {
     const row = res.row;
@@ -225,6 +225,7 @@ export async function refreshDecidedCard(res: DecisionResult, action: Action, ac
       const [p] = await db().select({ name: schema.products.name }).from(schema.products).where(eqSku(row.sku));
       name = p?.name ?? row.sku;
     }
+    const copies = await copiesFor(row.id);
     if (row.telegramMessageId) {
       const status =
         action === "reject"
@@ -236,7 +237,10 @@ export async function refreshDecidedCard(res: DecisionResult, action: Action, ac
             `\n<i>${escapeHtml(actor)}</i>`;
       const text = cardText(row, name, (row.market as MarketResult) ?? null, status);
       await editCard(row.telegramMessageId, text);
-      for (const c of await copiesFor(row.id)) await editCard(c.messageId, text, c.chatId);
+      for (const c of copies) await editCard(c.messageId, text, c.chatId);
+    }
+    if (action !== "reject" && row.finalPrice != null) {
+      await notifyPriceChanged(name, row.oldPrice, row.finalPrice, [undefined, ...copies.map((c) => c.chatId)]);
     }
   }
 }

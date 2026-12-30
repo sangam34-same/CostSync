@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gulf Volt Electronics</title>
+<meta name="description" content="Electronics with prices kept fair and up to date by CostSync, an AI pricing agent for small shops.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gulf Volt, priced live by CostSync">
+<meta property="og:description" content="An AI agent reads supplier bills, works out a fair price and asks the owner. One tap updates this shop.">
+<meta property="og:image" content="https://costsync.costsync.workers.dev/img/share.png">
+<meta property="og:url" content="https://costsync.costsync.workers.dev/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/img/gulfvolt-icon.png">
 <link rel="apple-touch-icon" href="/img/gulfvolt-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,6 +58,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .aform label[hidden]{display:none}
 .aform input{padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--ink);background:var(--surface)}
 .aform input.code{font-size:24px;letter-spacing:.35em;text-align:center;font-weight:700}
+.aforgot{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.aforgot[hidden]{display:none}
 .aerr{color:var(--bad);font-size:13px;min-height:18px}
 .ahint{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
@@ -68,7 +77,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #authModal .btn:disabled{opacity:.65;cursor:progress}
 #authModal .auth-tabs button.on{color:#0c1a2e}
 #authModal .alink{color:#0c1a2e;text-decoration-color:#e0a526;text-underline-offset:3px;text-decoration-thickness:2px}
-@media (max-width:640px){#sellerBtn{display:none}}
+@media (max-width:640px){.nav{flex-wrap:wrap;width:100%}#live{flex:1}#sellerBtn{order:5;flex:1 1 100%;justify-content:center}}
 .alink{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:0;text-decoration:underline}
 @media (max-width:640px){.brand-logo{height:34px}}
 .search{flex:1 1 260px;min-width:0}
@@ -190,7 +199,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 
 .bar{max-width:1200px;margin:0 auto;padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;max-width:100%}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;max-width:100%;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
 .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:99px;white-space:nowrap;font-weight:600}
 .chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .sort select{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}
@@ -348,12 +358,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div>
       <a class="btn" href="#shop" style="margin-bottom:14px">&larr; Back to shop</a>
       <h2>Owner view: live from CostSync</h2>
-      <p class="lead">Prices in the shop are the ones in your CostSync products table. Supplier emails, PDFs, WhatsApp messages and bill photos create a price proposal in Telegram. Only after you approve it does the table change, and the shop follows.</p>
+      <p class="lead">Prices in the shop are the ones in your CostSync products table. Supplier emails, PDF bills, messages and bill photos create a price proposal in Telegram. Only after you approve it does the table change, and the shop follows.</p>
     </div>
     <ol class="steps">
-      <li><b>Supplier sends a change</b><br>By email, PDF, WhatsApp or a photo of a bill.</li>
+      <li><b>Supplier sends a change</b><br>By email, PDF bill, message or a photo of a paper bill.</li>
       <li><b>CostSync calculates</b><br>Currency, landed cost, market prices and a suggested shelf price.</li>
-      <li><b>You approve in Telegram</b><br>Pass on, split, absorb or reject on the card, or in the owner panel. Nothing changes before you tap.</li>
+      <li><b>You approve in Telegram</b><br>Approve, split, keep or decline on the card, or in the owner panel. Nothing changes before you tap.</li>
       <li><b>The shop updates</b><br>The new price shows here within <span id="secs">20</span> seconds.</li>
     </ol>
     <div class="kpis">
@@ -369,7 +379,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div>
       <h3 style="font-size:16px;margin-bottom:8px">Decision history</h3>
       <p class="note" style="margin:0 0 8px">Every decision you make in Telegram or the owner panel is saved here. The Friday report in Telegram sums up the week.</p>
-      <div class="wrapx"><table class="tbl"><thead><tr><th>When</th><th>Product</th><th>Supplier</th><th>Source</th><th>Decision</th><th class="num">Old price</th><th class="num">New price</th></tr></thead><tbody id="hisBody"><tr><td colspan="7" class="note">No decisions saved yet.</td></tr></tbody></table></div>
+      <div class="wrapx"><table class="tbl"><thead><tr><th>When</th><th>Product</th><th>Source</th><th>Decision</th><th class="num">Old price</th><th class="num">New price</th></tr></thead><tbody id="hisBody"><tr><td colspan="6" class="note">No decisions saved yet.</td></tr></tbody></table></div>
     </div>
     <div class="kpi" style="max-width:none"><span>Accuracy checks</span><div style="font-size:14px;font-weight:500;line-height:1.5;margin-top:6px">Every price CostSync reads must appear in the exact line it quotes. If the number is not in that line, the change is dropped and not trusted. The Telegram card shows the quoted line with a green tick, so you can verify it in two seconds. Supplier prices in another currency are converted with your set exchange rates, or skipped if no rate is set. Market prices come from live Google Shopping search, or from saved competitor prices when live search finds nothing.</div></div>
     <div>
@@ -428,6 +438,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <label id="aBizL" hidden>Business name <input id="aBiz" autocomplete="organization" maxlength="80" placeholder="Optional, e.g. Al Noor Trading"></label>
     <label>Email<input id="aEmail" type="email" autocomplete="email" required></label>
     <label>Password<input id="aPass" type="password" autocomplete="current-password" minlength="8" required></label>
+    <div class="aforgot"><button type="button" class="alink" id="aShow" aria-pressed="false">Show password</button><button type="button" class="alink" id="aForgot">Forgot password?</button></div>
     <p class="ahint" id="aPassHint" hidden>At least 8 characters.</p>
     <div class="aerr" id="aErr" role="alert"></div>
     <button class="btn primary" id="aSubmit" type="submit">Log in</button>
@@ -438,7 +449,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="aform" id="sellerNote" hidden>
     <p class="ahint" id="sellerNoteText"></p>
     <div class="aerr" id="sellerNoteErr" role="alert"></div>
-    <button class="btn primary" type="button" id="sellerApply">Request seller access</button>
+    <button class="btn primary" type="button" id="sellerApply">Open the seller panel</button>
     <button class="btn" type="button" id="sellerNoteClose">Close</button>
   </div>
   <form class="aform" id="codeForm" hidden novalidate>
@@ -447,6 +458,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="aerr" id="cErr" role="alert"></div>
     <button class="btn primary" id="cSubmit" type="submit">Confirm email</button>
     <p class="ahint">No code? <button type="button" class="alink" id="cResend">Send a new code</button></p>
+  </form>
+  <form class="aform" id="resetForm" hidden novalidate>
+    <p class="ahint" id="rHint"></p>
+    <label id="rEmailL">Email<input id="rEmail" type="email" autocomplete="email"></label>
+    <label id="rCodeL">Code from the email<input id="rCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+    <label id="rPassL">New password<input id="rPass" type="password" autocomplete="new-password" minlength="8"></label>
+    <div class="aforgot" id="rShowRow"><button type="button" class="alink" id="rShow" aria-pressed="false">Show password</button><button type="button" class="alink" id="rResend">Send a new code</button></div>
+    <div class="aerr" id="rErr" role="alert"></div>
+    <button class="btn primary" id="rSubmit" type="submit">Send code</button>
+    <button class="btn" type="button" id="rBack">Back to log in</button>
   </form>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -462,7 +483,7 @@ var PH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.
 var state={cat:'All',q:'',sort:'feat',cart:{},live:false,lastOk:null};
 try{var sv=JSON.parse(localStorage.getItem('gv2-cart')||'{}');if(sv&&typeof sv==='object')state.cart=sv;}catch(e){}
 function $(id){return document.getElementById(id);}
-function money(n){return CUR+Number(n).toFixed(2);}
+function money(n){return CUR+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function byId(s){return P.filter(function(p){return p.sku===s;})[0];}
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove('on');},2800);}
@@ -611,14 +632,14 @@ function drawOwner(){
   b.innerHTML=ch.map(function(p){var pct=(p.price-p.previous)/p.previous*100;var when=p.changedAt?new Date(p.changedAt):null;
     return '<tr><td>'+esc(p.name)+'</td><td class="num">'+money(p.previous)+'</td><td class="num">'+money(p.price)+'</td><td class="num '+(pct>0?'up':'down')+'">'+(pct>0?'+':'')+pct.toFixed(1)+'%</td><td>'+(when&&!isNaN(when)?when.toLocaleString():'')+'</td></tr>';}).join('');
 }
-var DL={approved:'Approved',pass:'Passed on',market:'Market price',split:'Split',absorb:'Absorbed',reject:'Rejected'};
+var DL={approved:'Approved',pass:'Approved',market:'Market price',split:'Split',absorb:'Kept price',reject:'Declined'};
 function loadHistory(){
   var url=BASE+(CFG.historyPath||'/history');
   return getJson(url,{cache:'no-store'}).then(function(d){
     var rows=(d&&d.decisions)||[];var b=$('hisBody');
-    if(!rows.length){b.innerHTML='<tr><td colspan="7" class="note">No decisions saved yet.</td></tr>';return;}
+    if(!rows.length){b.innerHTML='<tr><td colspan="6" class="note">No decisions saved yet.</td></tr>';return;}
     b.innerHTML=rows.slice(0,40).map(function(r){var w=r.at?new Date(r.at):null;
-      return '<tr><td>'+(w&&!isNaN(w)?w.toLocaleString():'')+'</td><td>'+esc(r.product)+'</td><td>'+esc(r.supplier)+'</td><td>'+esc(r.channel)+'</td><td>'+esc(DL[r.decision]||r.decision)+'</td><td class="num">'+money(r.oldPrice)+'</td><td class="num">'+money(r.newPrice)+'</td></tr>';}).join('');
+      return '<tr><td>'+(w&&!isNaN(w)?w.toLocaleString():'')+'</td><td>'+esc(r.product)+'</td><td>'+esc(r.channel)+'</td><td>'+esc(DL[r.decision]||r.decision)+'</td><td class="num">'+money(r.oldPrice)+'</td><td class="num">'+money(r.newPrice)+'</td></tr>';}).join('');
   }).catch(function(){});
 }
 var FIELDS=['sku','name','category','price','cost','supplierDomain','stock','unitsPerMonth','minMargin','competitorPrices','imageUrl','description','offerLabel'];
@@ -645,7 +666,7 @@ var PROMO=CFG.promo||null, promoTimer=null;
 function promoActive(){if(!PROMO||!PROMO.code||!PROMO.ends)return false;var now=Date.now();return now<new Date(PROMO.ends).getTime()&&(!PROMO.starts||now>=new Date(PROMO.starts).getTime());}
 function pad2(n){return (n<10?'0':'')+n;}
 function tickPromo(){
-  if(!promoActive()){$('promo').hidden=true;$('shop').hidden=false;if(promoTimer)clearInterval(promoTimer);return;}
+  if(!promoActive()){$('promo').hidden=true;/* the sale ended while the page was open */$('shop').hidden=false;if(promoTimer)clearInterval(promoTimer);return;}
   var ms=new Date(PROMO.ends).getTime()-Date.now(),s=Math.floor(ms/1000);
   $('cdD').textContent=pad2(Math.floor(s/86400));$('cdH').textContent=pad2(Math.floor(s%86400/3600));
   $('cdM').textContent=pad2(Math.floor(s%3600/60));$('cdS').textContent=pad2(s%60);
@@ -671,7 +692,7 @@ function posterHtml(p){
     '<h2>'+(p.title||'')+'</h2><p class="lead">'+esc(p.text||'')+'</p>'+
     '<div class="poster-from">From<b data-from="'+esc((p.skus||[]).join(','))+'"></b>· live prices</div>'+
     '<div class="promo-cta"><a class="hbtn gold" href="#grid" data-cat="'+esc(p.cat||'All')+'">'+esc(p.cta||'Shop now')+'</a>'+
-    '<span class="poster-note">Extra <b data-promo-pct>'+PROMO.pct+'%</b> off with your code</span></div>'+
+    (promoActive()?'<span class="poster-note">Extra <b data-promo-pct>'+PROMO.pct+'%</b> off with your code</span>':'')+'</div>'+
     '</div><div class="stage"><div class="stage-glow"></div>'+tiles+'</div></div>';
 }
 function fillPosterPrices(){
@@ -700,7 +721,7 @@ function stepSlide(){
 function restartSlides(){if(slideTimer)clearInterval(slideTimer);slideTimer=setInterval(stepSlide,SLIDE_MS);}
 function initPosters(){
   var track=$('track'), posters=(PROMO.posters||[]);
-  posters.forEach(function(p,i){var d=document.createElement('div');d.className='slide';d.setAttribute('aria-roledescription','slide');d.setAttribute('aria-label',(i+2)+' of '+(posters.length+1));d.innerHTML=posterHtml(p);track.appendChild(d);});
+  posters.forEach(function(p,i){var d=document.createElement('div');d.className='slide';d.setAttribute('aria-roledescription','slide');d.setAttribute('aria-label',(track.children.length+1)+' of '+(posters.length+(promoActive()?1:0)));d.innerHTML=posterHtml(p);track.appendChild(d);});
   var slides=track.children;slideN=slides.length;
   if(slideN<2)return;
   var clone=document.createElement('div');clone.className='slide';clone.setAttribute('aria-hidden','true');track.appendChild(clone);
@@ -714,7 +735,12 @@ function initPosters(){
   syncLoopCopy();goSlide(0,false);fillPosterPrices();restartSlides();
 }
 function initPromo(){
-  if(!promoActive())return;
+  if(!promoActive()){
+    // No sale running: show the product posters without a discount, led by how the prices are kept.
+    if(!PROMO||!PROMO.everyday)return;
+    PROMO.posters=PROMO.everyday;$('track').children[0].remove();
+    $('promo').hidden=false;$('shop').hidden=true;initPosters();return;
+  }
   fetchPromoCode();
   $('promoPct1').textContent=PROMO.pct+'%';$('promoPct2').textContent=PROMO.pct;
   if(PROMO.eyebrow)$('promoEyebrow').textContent=PROMO.eyebrow;
@@ -728,10 +754,7 @@ function initPromo(){
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(PROMO.code).then(done,done);else done();};
 }
 initPromo();
-/* keeps supplier email checked while the shop is open (throttled on the server) */
-function tick(){if(document.hidden)return;fetch(BASE+'/tick',{method:'POST'}).catch(function(){});}
-tick();setInterval(tick,10000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){loadProducts(false);tick();}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){loadProducts(false);}});
 
 /* ---------- accounts ---------- */
 var ME; // undefined = checking, null = signed out, object = signed in
@@ -741,7 +764,7 @@ function authPost(path,body){
     .then(function(r){return r.json().catch(function(){return {};}).then(function(d){return {ok:r.ok,status:r.status,data:d||{}};});});
 }
 function authError(r,fallback){var d=r.data||{};var c=(d.code||'').toUpperCase();
-  if(c==='INVALID_EMAIL_OR_PASSWORD')return 'Wrong email or password.';
+  if(c==='INVALID_EMAIL_OR_PASSWORD')return 'Wrong email or password. Use Show password to check it, or Forgot password to set a new one.';
   if(c==='USER_ALREADY_EXISTS'||c==='USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')return 'An account with this email already exists. Log in instead.';
   if(c==='PASSWORD_TOO_SHORT')return 'Password must be at least 8 characters.';
   if(c==='INVALID_EMAIL')return 'Please enter a valid email address.';
@@ -768,14 +791,14 @@ function setMode(m){authMode=m;
   tabs[1].dataset.tab=seller?'sellerup':'up';tabs[1].textContent=seller?'Seller sign up':'Sign up';
   Array.prototype.forEach.call(tabs,function(b){b.classList.toggle('on',b.dataset.tab===m);});
   $('toSeller').hidden=seller;$('toCustomer').hidden=!seller;
-  $('aNameL').hidden=!up;$('aBizL').hidden=m!=='sellerup';$('aPassHint').hidden=!up;
+  $('aNameL').hidden=!up;$('aBizL').hidden=m!=='sellerup';$('aPassHint').hidden=!up;$('aForgot').hidden=up;$('resetForm').hidden=true;$('authForm').hidden=false;
   $('aPass').setAttribute('autocomplete',up?'new-password':'current-password');
-  $('aSubmit').textContent=m==='seller'?'Log in to seller portal':m==='sellerup'?'Request seller access':up?'Create account':'Log in';
+  $('aSubmit').textContent=m==='seller'?'Log in to seller portal':m==='sellerup'?'Create seller account':up?'Create account':'Log in';
   $('authTitle').textContent=m==='seller'?'Seller login':m==='sellerup'?'Become a Gulf Volt seller':up?'Create your account':'Welcome back';
-  $('sellerHint').textContent=m==='sellerup'?'Create a seller account. The shop owner reviews every request before giving access to the seller portal.':'For the Gulf Volt shop owner and approved sellers: review AI price proposals, approve changes and manage products.';
+  $('sellerHint').textContent=m==='sellerup'?'Create a seller account and go straight to the seller panel.':'For the Gulf Volt shop owner and sellers: review AI price proposals, approve changes and manage products.';
   $('aErr').textContent='';}
-function openAuth(m){setMode(m||'in');$('authForm').hidden=false;$('codeForm').hidden=true;$('sellerNote').hidden=true;$('authModal').classList.add('on');setTimeout(function(){((m==='up'||m==='sellerup')?$('aName'):$('aEmail')).focus();},50);}
-function closeAuth(){$('authModal').classList.remove('on');$('aPass').value='';$('aCode').value='';pendingPass='';}
+function openAuth(m){setMode(m||'in');$('authForm').hidden=false;$('codeForm').hidden=true;$('resetForm').hidden=true;$('sellerNote').hidden=true;$('authModal').classList.add('on');setTimeout(function(){((m==='up'||m==='sellerup')?$('aName'):$('aEmail')).focus();},50);}
+function closeAuth(){$('authModal').classList.remove('on');$('aPass').value='';$('rPass').value='';$('rCode').value='';hidePass('aPass','aShow');hidePass('rPass','rShow');$('aCode').value='';pendingPass='';}
 function showCode(email){pendingEmail=email;$('authTabs').hidden=true;$('codeTo').textContent=email;$('authForm').hidden=true;$('codeForm').hidden=false;$('cErr').textContent='';$('aCode').value='';$('authTitle').textContent='Check your email';setTimeout(function(){$('aCode').focus();},50);}
 function signedIn(){var seller=authMode==='seller'||authMode==='sellerup';
   loadMe().then(function(){
@@ -788,19 +811,19 @@ var pendingBiz='';
 function showSellerNote(){
   $('authForm').hidden=true;$('codeForm').hidden=true;$('authTabs').hidden=true;$('sellerNote').hidden=false;$('sellerNoteErr').textContent='';
   var st=ME&&ME.sellerStatus;
-  if(!st&&authMode==='sellerup'){applyForSeller(pendingBiz);return;}  // just signed up as a seller: file the request now
+  if(!st){applyForSeller(pendingBiz);return;}  // no seller access yet: join now and open the panel
   paintSellerNote();}
 function applyForSeller(business){
   fetch('/api/seller/apply',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({business:business||''})})
     .then(function(r){return r.json().catch(function(){return {};});}).then(function(d){
-      if(d&&d.ok&&ME)ME.sellerStatus=d.status;else $('sellerNoteErr').textContent=(d&&d.error)||'Could not send the request. Try again.';
+      if(d&&d.ok&&ME){ME.sellerStatus=d.status;if(d.status!=='declined'){location.href='/owner';return;}}else $('sellerNoteErr').textContent=(d&&d.error)||'Could not send the request. Try again.';
       paintSellerNote();}).catch(function(){$('sellerNoteErr').textContent='Cannot reach the server.';paintSellerNote();});}
 function paintSellerNote(){var st=ME&&ME.sellerStatus,first=ME&&ME.name?ME.name.split(' ')[0]:'';
-  $('authTitle').textContent=st==='pending'?'Request received':st==='declined'?'Request declined':st==='approved'?'You have seller access':'Seller access';
+  $('authTitle').textContent=st==='pending'?'Request received':st==='declined'?'Seller access closed':st==='approved'?'You have seller access':'Seller access';
   $('sellerNoteText').textContent=st==='pending'?'Thanks'+(first?', '+first:'')+'! The shop owner has been notified and will review your request. Log in to the seller portal once it is approved.'
-    :st==='declined'?'The shop owner declined this seller request. Contact the shop if you think this is a mistake.'
+    :st==='declined'?'The shop owner closed seller access for this account. Contact the shop if you think this is a mistake.'
     :st==='approved'?'Your request was approved. Log in again to open the seller portal.'
-    :'This account is a customer account and does not have seller access yet. Request access and the shop owner will review it.';
+    :'Opening the seller panel for you.';
   $('sellerApply').hidden=!!st;}
 $('loginBtn').onclick=function(){openAuth('in');};
 $('sellerBtn').onclick=function(e){e.preventDefault();if(ME&&(ME.isOwner||ME.isJudge)){location.href='/owner';return;}openAuth('seller');};
@@ -828,6 +851,40 @@ $('authForm').onsubmit=function(e){e.preventDefault();
     if(r.ok){signedIn();return;}
     $('aErr').textContent=authError(r,signup?'Could not create the account.':'Could not log in.');
   }).catch(function(){btn.disabled=false;btn.textContent=label;$('aErr').textContent='Cannot reach the server. Check your connection.';});
+};
+/* show or hide what was typed */
+function hidePass(input,btn){$(input).type='password';$(btn).textContent='Show password';$(btn).setAttribute('aria-pressed','false');}
+function togglePass(input,btn){$(btn).onclick=function(){if($(input).type==='text'){hidePass(input,btn);return;}$(input).type='text';this.textContent='Hide password';this.setAttribute('aria-pressed','true');};}
+togglePass('aPass','aShow');togglePass('rPass','rShow');
+/* forgot password: a code goes to the account's email, then a new password is chosen */
+var resetEmail='',resetStep=1,resetMode='in';
+function showReset(step){resetStep=step;
+  $('authForm').hidden=true;$('codeForm').hidden=true;$('authTabs').hidden=true;$('sellerNote').hidden=true;$('sellerHint').hidden=true;$('resetForm').hidden=false;
+  var two=step===2;$('rEmailL').hidden=two;$('rCodeL').hidden=!two;$('rPassL').hidden=!two;$('rShowRow').hidden=!two;
+  $('authTitle').textContent=two?'Choose a new password':'Forgot your password?';
+  $('rHint').textContent=two?'If '+resetEmail+' has an account, a 6-digit code is on its way. Check spam if it does not arrive within a minute.':'Enter your email and we will send you a code to set a new password.';
+  $('rSubmit').textContent=two?'Save password and log in':'Send code';$('rErr').textContent='';
+  setTimeout(function(){$(two?'rCode':'rEmail').focus();},50);}
+function sendReset(){return authPost('/email-otp/send-verification-otp',{email:resetEmail,type:'forget-password'});}
+$('aForgot').onclick=function(){resetMode=authMode;$('rEmail').value=$('aEmail').value.trim();showReset(1);};
+$('rBack').onclick=function(){$('rPass').value='';$('rCode').value='';setMode(resetMode);};
+$('rResend').onclick=function(){$('rErr').textContent='';sendReset().then(function(r){if(r.ok)toast('New code sent');else $('rErr').textContent=authError(r,'Could not send a new code.');}).catch(function(){$('rErr').textContent='Cannot reach the server.';});};
+$('resetForm').onsubmit=function(e){e.preventDefault();var btn=$('rSubmit');$('rErr').textContent='';
+  var fail=function(){btn.disabled=false;$('rErr').textContent='Cannot reach the server. Check your connection.';};
+  if(resetStep===1){resetEmail=$('rEmail').value.trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(resetEmail)){$('rErr').textContent='Please enter a valid email address.';return;}
+    btn.disabled=true;sendReset().then(function(r){btn.disabled=false;if(r.ok)showReset(2);else $('rErr').textContent=authError(r,'Could not send the code.');}).catch(fail);return;}
+  var otp=$('rCode').value.replace(/\D/g,''),pass=$('rPass').value;
+  if(otp.length!==6){$('rErr').textContent='Enter the 6-digit code from the email.';return;}
+  if(pass.length<8){$('rErr').textContent='Password must be at least 8 characters.';return;}
+  btn.disabled=true;
+  authPost('/email-otp/reset-password',{email:resetEmail,otp:otp,password:pass}).then(function(r){
+    if(!r.ok){btn.disabled=false;$('rErr').textContent=authError(r,'Could not save the new password.');return;}
+    return authPost('/sign-in/email',{email:resetEmail,password:pass}).then(function(x){btn.disabled=false;setMode(resetMode);$('aEmail').value=resetEmail;
+      if(x.ok){toast('New password saved');signedIn();return;}
+      if(((x.data||{}).code||'').toUpperCase()==='EMAIL_NOT_VERIFIED'){pendingPass=pass;showCode(resetEmail);return;}
+      $('aErr').textContent='New password saved. Please log in with it.';});
+  }).catch(fail);
 };
 $('codeForm').onsubmit=function(e){e.preventDefault();
   var otp=$('aCode').value.replace(/\D/g,''),btn=$('cSubmit');
@@ -857,6 +914,19 @@ if(/[?&]login=/.test(location.search))setTimeout(function(){
 var renderGrid=render;render=function(){renderGrid();if(slideN)fillPosterPrices();};
 render();cart();drawOwner();route();setLive();loadMe();
 loadProducts(true);loadHistory();
+/* New prices show within about two seconds: a tiny "did anything change?" question, and the full
+   list only when the answer is yes. After ten minutes without any activity the slower refresh below is enough. */
+var shopStamp='',stampBusy=false,lastActive=Date.now();
+['pointermove','pointerdown','keydown','scroll','touchstart','focus'].forEach(function(n){window.addEventListener(n,function(){lastActive=Date.now();},{passive:true});});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)lastActive=Date.now();});
+function checkStamp(){
+  if(document.hidden||stampBusy||Date.now()-lastActive>600000)return;
+  stampBusy=true;
+  getJson(BASE+'/version',{cache:'no-store'}).then(function(d){if(!d.v||d.v===shopStamp)return;
+    return loadProducts(false).then(function(){if(state.live)shopStamp=d.v;});
+  }).catch(function(){}).then(function(){stampBusy=false;});
+}
+setInterval(checkStamp,2000);
 setInterval(function(){if(document.hidden)return;loadProducts(false);if(location.hash==='#owner')loadHistory();},Math.max(5,CFG.refreshSeconds||20)*1000);
 })();
 </script>

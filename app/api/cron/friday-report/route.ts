@@ -7,7 +7,7 @@ import { sendOwner } from "@/lib/telegram";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Weekly summary to the owner on Telegram. Scheduled by vercel.json (Vercel sends Bearer CRON_SECRET). */
+/** Weekly summary to the owner on Telegram. Scheduled by cf-worker.mjs. */
 export async function GET(req: Request) {
   if (!isCron(req) && !(await isOwnerRequest(req))) return unauthorized();
   const res = await db().execute(sql`

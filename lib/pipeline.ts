@@ -43,6 +43,12 @@ export type PartOptions = {
 export const foundNothing = (r: PipelineResult) =>
   !r.error && !r.proposals.length && !r.unchanged.length && !r.unmatched.length && !r.skipped.length;
 
+/** What a person sees when a message could not be read. */
+export const readProblem = (detail: string) =>
+  /all AI providers failed|429|rate.?limit|timeout|timed out|aborted/i.test(detail)
+    ? "The AI reader is busy right now, so nothing was changed. Please send the message again in a minute."
+    : "I could not read that message, so nothing was changed. Please send it again, or type the product and its new price.";
+
 /** `replyTo`: the chat that sent the message (a judge); notes about it go there. Default: the owner. */
 export async function processSupplierInput(input: SupplierInput, source: string, replyTo?: number, part: PartOptions = {}): Promise<PipelineResult> {
   const seen = part.seen ?? new Set<string>();
@@ -53,9 +59,11 @@ export async function processSupplierInput(input: SupplierInput, source: string,
   try {
     ({ extraction, sourceText } = await extractFromInput(input));
   } catch (e) {
-    result.error = String(e instanceof Error ? e.message : e);
-    await audit("extract_failed", "agent", { source, error: result.error });
-    await tell(`⚠️ Could not read the supplier ${escapeHtml(source)} message. Nothing was changed.\n<i>${escapeHtml(result.error.slice(0, 300))}</i>`);
+    const detail = String(e instanceof Error ? e.message : e);
+    // The technical reason can name accounts and services, so it goes to the owner's log only.
+    await audit("extract_failed", "agent", { source, error: detail.slice(0, 1_000) });
+    result.error = readProblem(detail);
+    await tell(`⚠️ ${result.error}`);
     return result;
   }
   await audit("extracted", "agent", { source, supplier: extraction.supplier, items: extraction.items.length });
@@ -104,6 +112,7 @@ export async function processSupplierInput(input: SupplierInput, source: string,
       { newCost: supplierCost, pctChange: line.pct_change ?? null },
       { vatIncluded: extraction.vat_included ?? null, vatPct },
     );
+    if (newCost !== null && extraction.supplier) await audit("supplier_price", "agent", { supplier: extraction.supplier, cost: newCost }, product.sku);
     if (newCost === null || Math.abs(newCost - product.cost) < 0.005) {
       result.unchanged.push(product.sku);
       continue;

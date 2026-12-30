@@ -81,6 +81,7 @@ export function Overview({ d, onProduct, onApprovals }: { d: Dashboard; onProduc
       </div>
 
       <div className="od-grid">
+        <div className="od-col">
         <section className="od-card" style={{ marginTop: 0 }}>
           <h2>Profit, last 14 days</h2>
           <p className="sub">Net sales (excl. VAT) minus what the items cost you. Delivery fees are not counted.</p>
@@ -100,6 +101,20 @@ export function Overview({ d, onProduct, onApprovals }: { d: Dashboard; onProduc
             <div className="od-empty">No orders in the last 14 days. The chart fills in as customers check out in the shop.</div>
           )}
         </section>
+
+      <section className="od-card">
+        <h2>The agent at work</h2>
+        <p className="sub">How the AI pricing agent has performed for your shop.</p>
+        <div className="od-stats">
+          <div className="od-stat"><b>{d.agent.emailsRead}</b><span>supplier messages read</span></div>
+          <div className="od-stat"><b>{d.agent.proposals}</b><span>price proposals made</span></div>
+          <div className="od-stat"><b>{d.agent.approved}</b><span>approved</span></div>
+          <div className="od-stat"><b>{d.agent.declined}</b><span>declined</span></div>
+          <div className="od-stat"><b>{d.agent.expired}</b><span>expired unanswered</span></div>
+          <div className="od-stat"><b>{duration(d.agent.avgDecisionMinutes)}</b><span>average decision time</span></div>
+        </div>
+      </section>
+        </div>
 
         <section className="od-card" style={{ marginTop: 0 }}>
           <h2>Insights</h2>
@@ -122,19 +137,6 @@ export function Overview({ d, onProduct, onApprovals }: { d: Dashboard; onProduc
           </div>
         </section>
       </div>
-
-      <section className="od-card" style={{ marginTop: 16 }}>
-        <h2>The agent at work</h2>
-        <p className="sub">How the AI pricing agent has performed for your shop.</p>
-        <div className="od-stats" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
-          <div className="od-stat"><b>{d.agent.emailsRead}</b><span>supplier messages read</span></div>
-          <div className="od-stat"><b>{d.agent.proposals}</b><span>price proposals made</span></div>
-          <div className="od-stat"><b>{d.agent.approved}</b><span>approved</span></div>
-          <div className="od-stat"><b>{d.agent.declined}</b><span>declined</span></div>
-          <div className="od-stat"><b>{d.agent.expired}</b><span>expired unanswered</span></div>
-          <div className="od-stat"><b>{duration(d.agent.avgDecisionMinutes)}</b><span>average decision time</span></div>
-        </div>
-      </section>
     </>
   );
 }
@@ -245,14 +247,20 @@ export function HistoryTab({ d, children }: { d: Dashboard; children?: React.Rea
   const [filter, setFilter] = useState<"all" | "approved" | "rejected">("all");
   const rows = d.history.filter((h) => filter === "all" || h.status === filter);
   const net = d.history.reduce((s, h) => s + (h.monthlyProfitChange ?? 0), 0);
+  const fromPrices = d.history.reduce((s, h) => s + (h.monthlyPriceEffect ?? 0), 0);
   const approved = d.history.filter((h) => h.status === "approved").length;
 
   return (
     <>
       <p className="od-sum">
         {d.history.length} decision{d.history.length === 1 ? "" : "s"} · {approved} approved · {d.history.length - approved} declined
-        {d.history.length > 0 && <> · estimated effect on monthly profit: <b className={net >= 0 ? "pos" : "neg"}>{signed(net, money)}</b></>}
       </p>
+      {approved > 0 && (
+        <p className="od-sum">
+          A month, at expected sales: supplier cost changes <b className={net - fromPrices >= 0 ? "pos" : "neg"}>{signed(net - fromPrices, money)}</b> · your price changes{" "}
+          <b className={fromPrices >= 0 ? "pos" : "neg"}>{signed(fromPrices, money)}</b> · together <b className={net >= 0 ? "pos" : "neg"}>{signed(net, money)}</b>
+        </p>
+      )}
       <div className="od-tools">
         <div className="od-chips">
           {(["all", "approved", "rejected"] as const).map((f) => (
@@ -263,7 +271,7 @@ export function HistoryTab({ d, children }: { d: Dashboard; children?: React.Rea
         </div>
       </div>
       {rows.length === 0 ? (
-        <div className="od-empty">No decisions yet. Each approved or declined price change appears here with its before and after.</div>
+        <div className="od-empty">{d.history.length ? `No ${filter} changes.`.replace("rejected", "declined") : "No decisions yet. Each approved or declined price change appears here with its before and after."}</div>
       ) : (
         <div className="od-wrap">
           <table className="od-table">

@@ -27,6 +27,18 @@ window.COSTSYNC = {
       { theme: 'violet', eyebrow: 'Gift guide · Play & capture', title: 'Holiday nights, <em>levelled up.</em>',
         text: 'Consoles, drones and cameras for the moments worth keeping this season.',
         skus: ['ELX-1013', 'ELX-1014', 'ELX-1008'], cat: 'Gaming', cta: 'Shop gaming' }
+    ],
+    // Shown when no sale is running (no discount is promised).
+    everyday: [
+      { theme: 'violet', eyebrow: 'Live prices by CostSync', title: 'Fair prices, <em>updated live.</em>',
+        text: 'When a supplier changes a cost, our AI agent works out a fair price, the shop owner approves it, and it appears here within seconds.',
+        skus: ['ELX-1022', 'ELX-1031', 'ELX-1016'], cat: 'All', cta: 'Shop everything' },
+      { theme: 'emerald', eyebrow: 'Audio', title: 'Hear every <em>detail.</em>',
+        text: 'Noise-cancelling headphones, true wireless earbuds and room-filling speakers.',
+        skus: ['ELX-1005', 'ELX-1006', 'ELX-1009'], cat: 'Audio', cta: 'Shop audio' },
+      { theme: 'wine', eyebrow: 'Work and create', title: 'Upgrade the <em>home office.</em>',
+        text: 'Laptops, tablets and 4K monitors for the year ahead.',
+        skus: ['ELX-1002', 'ELX-1003', 'ELX-1012'], cat: 'Computers', cta: 'Shop computers' }
     ]
   }
 };

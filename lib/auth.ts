@@ -52,7 +52,7 @@ export function unauthorized() {
 const hits = new Map<string, { count: number; reset: number }>();
 
 function clientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+  return req.headers.get("cf-connecting-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
 }
 
 function isBlocked(req: Request, bucket: string, limit: number): boolean {

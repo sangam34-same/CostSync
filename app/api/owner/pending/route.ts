@@ -30,6 +30,12 @@ export async function GET(req: Request) {
   });
 }
 
+const WHY = {
+  already_decided: "Someone already decided this one, so nothing changed.",
+  expired: "This proposal is too old. Send the supplier's price again to get a new one.",
+  not_found: "This proposal no longer exists.",
+};
+
 const Decision = z.object({ id: z.string().min(4).max(32), action: z.enum(["pass", "market", "split", "absorb", "reject"]) });
 
 /** Owner or demo judge: pass on, split, absorb or reject from the website (same transaction as Telegram). */
@@ -39,5 +45,7 @@ export async function POST(req: Request) {
   const parsed = Decision.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalid body" }, { status: 400 });
   const res = await decide(parsed.data.id, parsed.data.action, role === "judge" ? "judge login" : "owner panel");
-  return Response.json(res, { status: res.ok ? 200 : 409 });
+  // Only the outcome: the saved row holds the sender's name and address, which a limited account must not get.
+  if (res.ok) return Response.json({ ok: true, price: res.row?.finalPrice ?? null });
+  return Response.json({ ok: false, reason: res.reason, error: WHY[res.reason] }, { status: 409 });
 }

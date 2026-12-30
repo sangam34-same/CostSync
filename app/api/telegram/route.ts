@@ -1,14 +1,18 @@
 import { after } from "next/server";
 import { isOwnerChat, isTelegram, unauthorized } from "@/lib/auth";
 import { claimMessage } from "@/lib/processed";
-import { applyDecision, processSupplierInput, refreshDecidedCard } from "@/lib/pipeline";
+import { applyDecision, foundNothing, processSupplierInput, refreshDecidedCard } from "@/lib/pipeline";
 import { BUTTON_CODES, answerCallback, downloadFile, money, sendOwner } from "@/lib/telegram";
 import { audit } from "@/lib/audit";
+import { HELP_TEXT, askAgent, isQuestion } from "@/lib/ask";
 import { addJudge, codeMatches, isJudgeChat, joinCode, removeJudge } from "@/lib/judges";
 import { escapeHtml } from "@/lib/telegram";
 import { MAX_FILE_BYTES, billFile } from "@/lib/bill-file";
 
 export const dynamic = "force-dynamic";
+/** Open shop pages look for new prices every two seconds. Telegram waits this long, so the shop shows the price first. */
+const SHOP_FIRST_MS = 3_500;
+
 export const maxDuration = 300; // a long price list needs several seconds per product
 
 type TgUser = { id: number; username?: string; first_name?: string };
@@ -29,15 +33,20 @@ type TgUpdate = {
 
 const HELP =
   "Got a paper bill? Send me a clear photo of it. You can also send a PDF bill, or type the supplier price update. " +
-  "I will propose new prices and wait for you to tap Approve, Split, Keep or Decline.";
+  "I will propose new prices and wait for you to tap Approve, Split, Keep or Decline.\n\n" +
+  "You can also ask me about your shop, for example: <i>Which products make the least profit?</i>";
 
-/** Telegram webhook. Answers 200 at once; the work continues in after(). */
+/**
+ * Telegram webhook. The work is finished before answering: Cloudflare stops background work 30
+ * seconds after the reply, which would cut off a slow bill photo. after() keeps it going if
+ * Telegram hangs up first. A repeat delivery of the same message is ignored (claimMessage).
+ */
 export async function POST(req: Request) {
   if (!isTelegram(req)) return unauthorized();
   const update = (await req.json().catch(() => null)) as TgUpdate | null;
   if (!update?.update_id) return Response.json({ ok: true });
 
-  after(async () => {
+  const work = (async () => {
     try {
       if (!(await claimMessage("telegram", String(update.update_id)))) return;
       await handle(update);
@@ -50,7 +59,9 @@ export async function POST(req: Request) {
         await sendOwner("⚠️ Something went wrong with that message. Nothing was changed. Please send it again.", {}, chat).catch(() => {});
       }
     }
-  });
+  })();
+  after(() => work);
+  await work;
   return Response.json({ ok: true });
 }
 
@@ -68,13 +79,16 @@ async function handle(update: TgUpdate) {
     const action = BUTTON_CODES[m[1] as keyof typeof BUTTON_CODES];
     const who = cb.from.username ? `@${cb.from.username}` : cb.from.first_name ?? (judge ? "judge" : "owner");
     const actor = judge ? `judge ${who}` : who;
-    // 1) save the decision (the shop price changes), 2) answer the tap at once so Telegram shows
-    // the confirmation, 3) only then turn the card into a receipt.
+    // 1) save the decision (the shop price changes), 2) answer the tap so its button stops loading,
+    // 3) give open shop pages time to show the new price, 4) only then send the receipt and the notice.
     const res = await applyDecision(m[2], action, actor);
     if (res.ok) {
       const price = res.row.finalPrice != null ? ` · ${money(res.row.finalPrice)}` : "";
       const done = { pass: "Approved", market: "Market price approved", split: "Split approved", absorb: "Price kept", reject: "Declined · nothing changed" }[action];
-      await answerCallback(cb.id, action === "reject" ? done : `✓ ${done}${price} · shop updated`);
+      await answerCallback(cb.id, action === "reject" ? done : `✓ ${done}${price} · updating the shop`);
+      if (action !== "reject" && res.row.finalPrice != null && Math.abs(res.row.finalPrice - res.row.oldPrice) >= 0.005) {
+        await new Promise((next) => setTimeout(next, SHOP_FIRST_MS));
+      }
       await refreshDecidedCard(res, action, actor);
       return;
     }
@@ -117,6 +131,11 @@ async function feedPipeline(msg: TgMessage, chat: number) {
     await sendOwner(HELP, {}, chat);
     return;
   }
+  const searching = (item: string) => sendOwner(`🔎 Searching the market for <b>${escapeHtml(item)}</b> suppliers. This takes about 15 seconds…`, {}, chat);
+  if (isQuestion(text)) {
+    await sendOwner(await askAgent(text, searching), {}, chat);
+    return;
+  }
   // Slash commands are never supplier messages. /join is for judges, not for the owner chat.
   if (text.startsWith("/")) {
     await sendOwner(/^\/(join|leave)/i.test(text)
@@ -124,12 +143,16 @@ async function feedPipeline(msg: TgMessage, chat: number) {
       : "I do not know that command. Send a supplier price update as text, a photo or a PDF.", {}, chat);
     return;
   }
-  await processSupplierInput({ kind: "text", text }, "Telegram text", chat);
+  // No price in it: it may be a question asked in other words, so try to answer instead of stopping there.
+  const read = await processSupplierInput({ kind: "text", text }, "Telegram text", chat, { quiet: true });
+  if (!foundNothing(read)) return;
+  const reply = await askAgent(text.slice(0, 300), searching);
+  await sendOwner(reply === HELP_TEXT ? `I found no supplier price in that message, so nothing was changed.\n\n${HELP_TEXT}` : reply, {}, chat);
 }
 
 const JUDGE_HELP =
   "You have the same powers as the shop owner here. Approval cards arrive as supplier prices change: tap Approve, Split, Keep or Decline. " +
-  "You can also send a supplier price update as text (for example: <i>Wireless Headphones now costs 55 each</i>), a photo of a bill or a PDF. " +
+  "You can also send a supplier price update as text (for example: <i>Wireless Headphones now costs 55 each</i>), a photo of a bill or a PDF, or ask a question such as <i>Which products make the least profit?</i> " +
   "Send /leave to stop.";
 
 const minuteBucket = () => String(Math.floor(Date.now() / 60_000));
@@ -161,7 +184,7 @@ async function handleGuest(msg: TgMessage) {
   }
   if (!(await isJudgeChat(chat))) return void (await reply("This is the Gulf Volt pricing agent. If you are a demo judge, send: /join CODE"));
 
-  if (text.startsWith("/")) return void (await reply(JUDGE_HELP));
+  if (text.startsWith("/") && !isQuestion(text)) return void (await reply(JUDGE_HELP));
   await audit("judge_message", name, { chat_id: chat });
   await feedPipeline(msg, chat);
 }

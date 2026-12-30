@@ -9,3 +9,10 @@ out/
 next-env.d.ts
 
 .vercel
+.dev.vars*
+.open-next/
+.wrangler/
+install.log
+build.log
+public/index.html
+dev.log

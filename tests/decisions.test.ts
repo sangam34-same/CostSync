@@ -24,13 +24,16 @@ describe("priceOptions", () => {
     expect(o.absorb.price).toBe(629.99);
     expect(o.split.price).toBe(644.99);
   });
-  it("never offers a price below the minimum margin: absorb is raised to the floor", () => {
-    // floor = 470 / 0.8 * 1.05 = 616.875 -> 616.99; keeping 609.99 would earn only 19.1%
+  it("keeps the exact previous price even under the minimum margin, and marks it", () => {
+    // floor = 470 / 0.8 * 1.05 = 616.875 -> 616.99; keeping 609.99 earns only 19.1%
     const o = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470 });
+    expect(o.absorb).toMatchObject({ price: 609.99, belowMin: true, adjusted: null });
+    expect(o.pass.marginPct).toBeGreaterThanOrEqual(20);
+  });
+  it("moves the previous price up when it is below the supplier's price", () => {
+    const o = priceOptions({ ...base, oldPrice: 480, proposedPrice: 659.99, newCost: 470 }); // cost on the shelf 493.50
     expect(o.absorb.price).toBe(616.99);
-    expect(o.absorb.belowMin).toBe(false);
     expect(o.absorb.adjusted).toContain("minimum margin");
-    for (const d of ["pass", "split", "absorb"] as const) expect(o[d].marginPct).toBeGreaterThanOrEqual(20);
   });
   it("stays under the lowest competitor when the margin allows it", () => {
     // floor 616.99, competitor 640 -> cap 639.99
@@ -40,13 +43,13 @@ describe("priceOptions", () => {
     for (const d of ["pass", "split", "absorb"] as const) {
       expect(o[d].price).toBeLessThan(640);
       expect(o[d].belowMarket).toBe(true);
-      expect(o[d].belowMin).toBe(false);
     }
+    expect(o.pass.belowMin).toBe(false);
   });
   it("keeps the margin when a competitor is cheaper than the floor", () => {
     // competitor 600 is below the 616.99 floor: profit wins, card warns
     const o = priceOptions({ ...base, oldPrice: 609.99, proposedPrice: 659.99, newCost: 470, lowestMarket: 600 });
-    expect(o.absorb.price).toBe(616.99);
+    expect(o.absorb.price).toBe(609.99);
     expect(o.pass.price).toBe(659.99);
     expect(o.pass.belowMarket).toBe(false);
     expect(priceGuard({ cost: 470, ...base, lowestMarket: 600 }).canBeatMarket).toBe(false);
@@ -101,12 +104,12 @@ describe("Telegram card", () => {
     expect(t).toContain("At $728.99");
     expect(t).toContain("$189.99 profit each"); // 659.99 - 470, no VAT set here
     expect(t).toContain("Supplier wrote");
-    expect(t.split("<blockquote")[0].trim().split("\n").length).toBeLessThanOrEqual(7);
+    expect(t.split("<blockquote")[0].trim().split("\n").length).toBeLessThanOrEqual(8);
   });
   it("has a button for the market price", () => {
     const kb = approvalButtons("k1", withMarket).inline_keyboard.flat();
-    expect(kb.map((b) => b.callback_data)).toEqual(["pa:k1", "mk:k1", "ab:k1", "rj:k1"]);
-    expect(kb[1].text).toContain("Market  $728.99");
+    expect(kb.map((b) => b.callback_data)).toEqual(["pa:k1", "sp:k1", "ab:k1", "mk:k1", "rj:k1"]);
+    expect(kb[3].text).toContain("Market  $728.99");
     expect(BUTTON_CODES.mk).toBe("market");
   });
   it("never offers a market price below the minimum margin, and says why", () => {
@@ -127,7 +130,7 @@ describe("Telegram card", () => {
   it("offers the closest safe price when the market price is too low", () => {
     const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 249.99, proposedPrice: 262.99, newCost: 187.49, typicalMarket: 210 });
     const kb = approvalButtons("k1", o).inline_keyboard.flat().map((b) => b.text.replace(/\s+/g, " "));
-    expect(kb).toEqual(["✓ Approve $262.99", "Near market $234.99", "Keep $249.99", "Decline"]);
+    expect(kb).toEqual(["✓ Approve $262.99", "Split $256.99", "Keep $249.99", "Near market $234.99", "Decline"]);
   });
   it("says so when the market price is below the supplier's price, and does not suggest it", () => {
     const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 64.99, proposedPrice: 77.99, newCost: 55.7, typicalMarket: 48 });
@@ -143,19 +146,33 @@ describe("Telegram card", () => {
         for (const c of Object.values(o)) if (c.price < newCost * (1 + vatPct / 100) - 0.006) throw new Error(JSON.stringify({ vatPct, ending, minMarginPct, newCost, old, m, low, price: c.price }));
       }
   });
-  it("leaves out a middle price that is nearly the same as another button", () => {
-    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 39.99, proposedPrice: 42.99, newCost: 30.56, typicalMarket: 34.84 });
-    expect(offeredChoices(o)).toEqual(["pass", "absorb"]);
+  it("offers split and the previous price for the graphics card bill, with a margin warning", () => {
+    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 489.99, proposedPrice: 499.99, newCost: 399.99, lowestMarket: 399, typicalMarket: 429.99 });
+    const kb = approvalButtons("k1", o).inline_keyboard.map((line) => line.map((b) => b.text.replace(/\s+/g, " ")));
+    expect(kb).toEqual([["✓ Approve $499.99"], ["Split $494.99", "Keep $489.99"], ["Decline"]]);
+    const t = cardText({ ...pending, oldCost: 349.99, newCost: 399.99, oldPrice: 489.99, options: o }, "Graphics Card", null, undefined, 20);
+    expect(t).toContain("Split leaves 19.2%, Keep leaves 18.4%: under your 20% minimum margin");
   });
-  it("never shows a middle price close to another, or any price under the minimum margin", () => {
+  it("splits to the cent when the two prices are only one step apart", () => {
+    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 50.99, proposedPrice: 51.99, newCost: 40 });
+    expect(o.split.price).toBe(51.49);
+    expect(offeredChoices(o)).toEqual(["pass", "split", "absorb"]);
+  });
+  it("leaves out a market price that is nearly the same as another button", () => {
+    const o = priceOptions({ vatPct: 0, minMarginPct: 20, ending: ".99", oldPrice: 39.99, proposedPrice: 42.99, newCost: 30.56, typicalMarket: 34.84 });
+    expect(offeredChoices(o)).toEqual(["pass", "split", "absorb"]);
+  });
+  it("never shows the same price twice, a market price close to another, or a suggested price under the minimum margin", () => {
     for (const p of SEED_PRODUCTS) for (const up of [-0.1, 0.03, 0.08, 0.2, 0.5]) for (const m of [null, 0.65, 0.9, 1.05, 1.3, 1.55]) {
       const newCost = p.cost * (1 + up);
       const o = priceOptions({ vatPct: 0, minMarginPct: p.minMarginPct ?? 20, ending: ".99", oldPrice: p.price, proposedPrice: Math.floor(p.price * (1 + up)) + 0.99, newCost, typicalMarket: m && p.price * m });
       const c = offeredChoices(o);
       const prices = c.map((d) => o[d]!.price);
       expect(new Set(prices).size).toBe(prices.length);
-      for (const d of c) expect(o[d]!.belowMin).toBe(false);
-      const mid = c.find((d) => d === "market" || d === "split");
+      expect(o.pass.belowMin).toBe(false);
+      if (o.market) expect(o.market.belowMin).toBe(false);
+      if (Math.abs(o.pass.price - o.absorb.price) >= 0.03) expect(c).toEqual(expect.arrayContaining(["split", "absorb"]));
+      const mid = c.find((d) => d === "market");
       if (mid) for (const d of c) if (d !== mid) expect((Math.abs(o[d]!.price - o[mid]!.price) / Math.min(o[d]!.price, o[mid]!.price)) * 100).toBeGreaterThanOrEqual(MIN_GAP_PCT);
     }
   });

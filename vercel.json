@@ -1,16 +1,4 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/friday-report",
-      "schedule": "0 6 * * 5"
-    },
-    {
-      "path": "/api/cron/gmail?full=1",
-      "schedule": "0 5 * * *"
-    },
-    {
-      "path": "/api/cron/daily-summary",
-      "schedule": "0 18 * * *"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false }
 }

@@ -1,14 +1,17 @@
 /**
- * Seller sign-up with owner approval. Anyone can ask for seller access; only an approved (or
- * OWNER_EMAILS) account gets the seller portal. Seller access can change prices and reset data,
- * so a sign-up alone never grants it. "judge" is a limited login for demo judges: the dashboard and
- * price decisions, without private details, product edits, team, reset or reports (lib/judge-view.ts).
+ * Seller sign-up. In this Cloudflare copy anyone who signs up as a seller gets in at once, with the
+ * limited access that demo judges have: the dashboard and price decisions, without private details,
+ * product edits, team, reset or reports (lib/judge-view.ts). Full access still needs the owner, who
+ * can also decline someone to close the panel for them. The row stays "pending" until the owner acts.
  */
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import { env } from "./env";
 
 export type SellerStatus = "pending" | "approved" | "judge" | "declined";
+
+/** Limited access: demo judges, and every new seller the owner has not decided on yet. */
+export const hasLimitedAccess = (status: SellerStatus | null) => status === "judge" || status === "pending";
 
 export const ownerEmails = () =>
   (env("OWNER_EMAILS") ?? "")

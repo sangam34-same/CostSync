@@ -53,7 +53,7 @@ export function parsePrice(raw: unknown): number | null {
   return m ? Number(m[0]) : null;
 }
 
-type SerperItem = { title?: string; source?: string; link?: string; price?: string | number };
+export type SerperItem = { title?: string; source?: string; link?: string; price?: string | number };
 
 /** The currency written in a price string: "AED 79.00" -> AED, "€12" -> EUR. Null when none is written. */
 export function priceCurrency(raw: unknown): string | null {

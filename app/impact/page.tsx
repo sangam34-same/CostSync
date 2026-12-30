@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "An AI pricing agent that keeps a small shop's prices in step with supplier costs, with the owner in control.",
 };
 
-const DECISION_NAME: Record<string, string> = { pass: "Passed on", market: "Market price", split: "Split", absorb: "Absorbed", reject: "Rejected" };
+const DECISION_NAME: Record<string, string> = { pass: "Approved", market: "Market price", split: "Split", absorb: "Kept price", reject: "Declined" };
 
 function money(n: number, currency: string) {
   return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n >= 1000 ? 0 : 2 }).format(n);
@@ -87,7 +87,7 @@ export default async function ImpactPage() {
             <div className="im-kpi">
               <span>Margin protected</span>
               <b>{s ? money(s.marginProtectedMonthly, cur) : "–"}</b>
-              <small>per month, from cost increases passed on or split</small>
+              <small>a month, from cost increases the owner acted on</small>
             </div>
             <div className="im-kpi">
               <span>Cost changes caught</span>
@@ -137,12 +137,17 @@ export default async function ImpactPage() {
         <div className="im-wrap" id="how">
           <h2>How it works</h2>
           <ol className="im-flow">
-            <li><b>Read</b><span>Gmail, Telegram text, photo or PDF, WhatsApp. AI extracts each product and its new cost.</span></li>
+            <li><b>Read</b><span>Supplier email, or a message, PDF or photo of a paper bill on Telegram. AI extracts each product and its new cost.</span></li>
             <li><b>Check</b><span>The number must appear in the line it quotes, and that line in the message. Foreign currencies are converted or skipped.</span></li>
-            <li><b>Price</b><span>Code, not AI, does the math: minimum margin, VAT, price ending. Live competitor prices for context.</span></li>
-            <li><b>Ask</b><span>One Telegram card per product: Pass on, Split, Absorb or Reject, each with the margin it leaves.</span></li>
+            <li><b>Price</b><span>Code does the math: minimum margin, tax and live market prices give a list of safe prices. The AI picks the best one and says why.</span></li>
+            <li><b>Ask</b><span>One Telegram card per product: Approve, Market, Split, Keep or Decline, with the profit each price leaves.</span></li>
             <li><b>Update</b><span>One tap updates the shop, the price history and the audit log, in a single database transaction.</span></li>
           </ol>
+          <div className="im-cards3" style={{ marginTop: 20 }}>
+            <div className="im-card"><h3>Ask it anything about the shop</h3><p>&ldquo;Which products make the least profit?&rdquo; Every number in the answer comes from the shop&apos;s own records, not from the AI.</p></div>
+            <div className="im-card"><h3>Find a cheaper supplier</h3><p>Only when the owner asks. It searches wholesalers around the world and lists phone, email, address and any price they publish. Missing details say &ldquo;not listed&rdquo;.</p></div>
+            <div className="im-card"><h3>Nothing gets forgotten</h3><p>Email is checked every 10 seconds, day and night. Unanswered cards bring a daily reminder, and each evening ends with a short summary.</p></div>
+          </div>
         </div>
 
         <div className="im-wrap" id="live">
@@ -154,11 +159,11 @@ export default async function ImpactPage() {
                 <Bars
                   unit="proposals"
                   items={[
-                    { label: "Passed on", value: s.decisions.pass },
+                    { label: "Approved", value: s.decisions.pass },
                     { label: "Market price", value: s.decisions.market },
                     { label: "Split", value: s.decisions.split },
-                    { label: "Absorbed", value: s.decisions.absorb },
-                    { label: "Rejected", value: s.decisions.reject },
+                    { label: "Kept price", value: s.decisions.absorb },
+                    { label: "Declined", value: s.decisions.reject },
                     { label: "Expired unanswered", value: s.decisions.expired },
                     { label: "Waiting now", value: s.decisions.waiting },
                   ]}
@@ -166,7 +171,7 @@ export default async function ImpactPage() {
               ) : (
                 <p className="im-muted">No decisions yet.</p>
               )}
-              <p className="im-muted">The agent proposes; the owner decides. Rejected and expired proposals change nothing.</p>
+              <p className="im-muted">The agent proposes; the owner decides. Declined and expired proposals change nothing.</p>
             </div>
             <div className="im-card">
               <h3>Where supplier changes came from</h3>
@@ -217,7 +222,7 @@ export default async function ImpactPage() {
           <div className="im-wrap">
             <h2>Built to be trusted</h2>
             <ul className="im-rules">
-              <li><b>Owner in control.</b> No price or cost changes without a tap. Proposals expire after 48 hours, and a newer cost replaces an older proposal.</li>
+              <li><b>Owner in control.</b> No price or cost changes without a tap. The owner is reminded every day until they decide, and a newer cost replaces an older proposal.</li>
               <li><b>AI reads and advises, code sets the limits.</b> Tested code works out the safe prices: profitable and, when possible, not above the market. The AI picks the best one from that list and cannot invent a price.</li>
               <li><b>Quoted evidence.</b> Every price must appear in the exact line it came from, shown on the card for a two-second check.</li>
               <li><b>Exactly once.</b> A decision is one database statement; tapping twice changes nothing. Messages are never processed twice.</li>
@@ -239,13 +244,13 @@ export default async function ImpactPage() {
         <div className="im-wrap im-method">
           <h2>How these numbers are worked out</h2>
           <ul>
-            <li><b>Margin protected</b>: for each cost increase the owner passed on or split, the net price increase (VAT removed) times the product&apos;s monthly sales. Absorbed and rejected changes count as zero.{s && s.changesWithoutVolume > 0 ? ` ${s.changesWithoutVolume} increase(s) are left out because the product has no monthly sales set.` : ""}</li>
+            <li><b>Margin protected</b>: for each cost increase the owner approved in full, at the market price or split, the net price increase (VAT removed) times the product&apos;s monthly sales. Kept and declined changes count as zero.{s && s.changesWithoutVolume > 0 ? ` ${s.changesWithoutVolume} increase(s) are left out because the product has no monthly sales set.` : ""}</li>
             <li><b>Cost changes caught</b>: every price proposal the agent made from a supplier message.</li>
             <li><b>Owner decision time</b>: median time from the card being created to the owner&apos;s choice.</li>
             <li><b>Manual work saved</b>: proposals × {data?.manualMinutesPerChange ?? 10} minutes, an assumption you can change with <code>MANUAL_MINUTES_PER_CHANGE</code>.</li>
             <li>Monthly sales and costs in the demo catalogue are sample values. All counts come straight from the database and refresh every 20 seconds.</li>
           </ul>
-          <p className="im-stack">Next.js on Vercel · Neon Postgres · Groq and Gemini · Serper market search · Telegram Bot API · Gmail API</p>
+          <p className="im-stack">Next.js on Cloudflare Workers · Neon Postgres · Groq and Gemini · Serper market search · Telegram Bot API · Gmail API</p>
         </div>
       </main>
     </div>

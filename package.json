@@ -13,7 +13,8 @@
     "seed": "tsx scripts/seed.ts",
     "gmail:connect": "tsx scripts/gmail-connect.ts",
     "gmail:watch": "tsx scripts/gmail-watch.mts",
-    "gmail:test": "tsx scripts/gmail-test.mts"
+    "gmail:test": "tsx scripts/gmail-test.mts",
+    "build:cf": "node build.mjs"
   },
   "devDependencies": {
     "@types/mailparser": "^3.9.0",
@@ -25,15 +26,17 @@
     "neonctl": "^9.19.3",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@neon/auth": "^0.9.0",
     "@neondatabase/serverless": "^1.2.2",
+    "@opennextjs/cloudflare": "^1.21.2",
     "drizzle-orm": "^0.45.4",
     "imapflow": "^2.15.0",
-    "mailparser": "^3.15.5",
-    "next": "^16.5.1",
+    "mailparser": "^3.15.17",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "unpdf": "^3.1.0",

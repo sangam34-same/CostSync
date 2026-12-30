@@ -9,6 +9,9 @@ import { editCopies } from "./judges";
 import type { PendingChange } from "./schema";
 import { isDecision, type Decision } from "./decisions";
 
+/** When a change was first proposed. created_at of pending_changes (alias c) moves with every reminder (lib/remind.ts). */
+export const startedAt = sql`coalesce((SELECT min(a0.ts) FROM audit_log a0 WHERE a0.event = 'pending_created' AND a0.details->>'pending_id' = c.id), c.created_at)`;
+
 export function newKey(): string {
   // 8 url-safe chars; fits easily in Telegram's 64-byte callback_data
   return randomBytes(6).toString("base64url");

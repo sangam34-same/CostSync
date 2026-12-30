@@ -14,12 +14,5 @@ export default function AutoRefresh({ seconds = 20, renderedAt }: { seconds?: nu
     const t = setInterval(() => { if (!document.hidden) router.refresh(); }, seconds * 1000);
     return () => clearInterval(t);
   }, [router, seconds]);
-  // Keeps supplier email checked while judges watch this page (throttled on the server).
-  useEffect(() => {
-    const ping = () => { if (!document.hidden) fetch("/api/store/tick", { method: "POST" }).catch(() => {}); };
-    ping();
-    const t = setInterval(ping, 10_000);
-    return () => clearInterval(t);
-  }, []);
   return <span suppressHydrationWarning>{time ? `updated ${time}` : "live"}</span>;
 }

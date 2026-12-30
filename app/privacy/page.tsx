@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "How CostSync handles email, supplier documents and shop data.",
 };
 
-const updated = "17 December 2026";
+const updated = "30 December 2026";
 
 export default function PrivacyPage() {
   const contact = process.env.PRIVACY_CONTACT_EMAIL;
@@ -40,8 +40,9 @@ export default function PrivacyPage() {
       <h2>Where data goes</h2>
       <ul>
         <li><b>AI reading:</b> the sender, subject and first part of each email found by that search are sent to Groq (Google Gemini as a backup) to decide whether it is a price update. For real price updates, the text, photo or PDF is sent too, only to read the prices.</li>
-        <li><b>Market prices:</b> product names are searched on Serper (Google Shopping results) to compare competitor prices.</li>
+        <li><b>Market prices:</b> product names are searched on Serper (Google Shopping results) to compare competitor prices. When the owner asks for suppliers, the product and place are searched too, and public contact pages of the wholesalers found are read. No customer or shop owner details are sent.</li>
         <li><b>Approvals:</b> price proposals are sent to the owner on Telegram.</li>
+        <li><b>Hosting and login:</b> the site runs on Cloudflare Workers; accounts are handled by Neon Auth.</li>
         <li><b>Storage:</b> products, prices, proposals, orders and an audit log are stored in a Neon Postgres database. Full emails are not stored; only the sender address, the subject and the quoted price line are kept.</li>
       </ul>
 

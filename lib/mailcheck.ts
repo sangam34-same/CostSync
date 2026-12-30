@@ -130,7 +130,7 @@ async function alertOwnerOnce(error: string) {
     const hint = /login failed/i.test(error)
       ? "The Gmail App Password was refused. Create a new one at myaccount.google.com/apppasswords and update GMAIL_APP_PASSWORD."
       : /GOOGLE_REFRESH_TOKEN|invalid_grant/.test(error)
-        ? "The Google sign-in has expired. Run npm run gmail:connect, then update GOOGLE_REFRESH_TOKEN on Vercel and redeploy."
+        ? "The Google sign-in has expired. Run npm run gmail:connect, then update the GOOGLE_REFRESH_TOKEN secret on Cloudflare."
         : "Check the Gmail settings in the environment variables.";
     await sendOwner(`⚠️ Supplier emails are not being read.\n${hint}\n<i>${escapeHtml(error.slice(0, 200))}</i>`);
   } catch (err) {

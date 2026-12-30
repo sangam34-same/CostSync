@@ -1,20 +1,38 @@
 # CostSync + Gulf Volt shop
 
 **CostSync is an AI pricing agent for small retailers.** When a supplier changes a cost, by email,
-Telegram (text, photo or PDF), WhatsApp or a pasted message, CostSync reads it, works out a fair new
+Telegram (text, photo or PDF) or a pasted message, CostSync reads it, works out a fair new
 shelf price, checks competitors, and asks the owner on Telegram. Only after the owner taps a button
 does the price change in the shop.
 
-One Next.js app on Vercel with a Neon Postgres database: the **Gulf Volt** storefront, customer and
+One Next.js app on Cloudflare Workers with a Neon Postgres database: the **Gulf Volt** storefront, customer and
 seller accounts, the owner panel, the impact page and the agent all live in this repository and deploy
 to one URL. Everything is code: no workflow tool or tunnel.
 
-Live demo: https://costsync.vercel.app · Impact page for judges: https://costsync.vercel.app/impact
+Live demo: https://costsync.costsync.workers.dev · Impact page for judges: https://costsync.costsync.workers.dev/impact
+
+## The problem we solve
+
+Suppliers change their prices by email, chat, PDF and paper bill. In a small shop, one busy owner has to notice each
+change, find the product, work out a new price, check what others charge and edit the shop. When a change is missed, the
+shelf price stays the same and every sale earns less, often unnoticed until the end of the month.
+
+| The problem for a small shop | What CostSync does |
+|---|---|
+| Price changes arrive in many places | Reads email day and night, plus text, photos and PDFs sent on Telegram |
+| Repricing by hand is slow | Works out a fair price in seconds, with the profit and the reason |
+| A wrong price costs money | Checks each number against the supplier's own line, and never suggests a price below cost |
+| Owners fear losing control | Nothing changes until the owner taps a button |
+| Busy owners forget | Sends one reminder a day until they decide |
+| It is hard to know if a supplier is still a good deal | Searches for other suppliers with contacts and prices, when the owner asks |
+
+**Example.** A supplier raises an SSD from $67.14 to $72.51. If the owner misses it, each sale earns $5.37 less. CostSync
+suggests a new price, the owner taps once, and the shop shows it within seconds.
 
 ## How it works
 
 ```
-supplier email / Telegram / WhatsApp / pasted text
+supplier email / Telegram / pasted text
   → AI gatekeeper: is this a real supplier price update for our products?   (lib/classify.ts)
   → AI reads the prices (text, photo or PDF)                                (lib/extract.ts, lib/ai.ts)
   → trust checks: every number must appear in the quoted line of the message (lib/verify.ts)
@@ -41,7 +59,8 @@ Shop price now: $249.99 · $62.50 profit each
 At $301.99: $114.50 profit each
 
 [ ✓ Approve $262.99 ]
-[ Market $301.99 ] [ Keep $249.99 ]
+[ Market $301.99 ] [ Split $256.99 ]
+[ Keep $249.99 ]
 [ Decline ]
 ```
 
@@ -56,6 +75,21 @@ otherwise the card says that too few or none were found.
 After every real price change on the website, from a Telegram tap, the owner panel or a product edit, the bot
 sends one short message: `Price changed on the website · Wireless Headphones: $249.99 → $262.99`. Keep and
 Decline send nothing when the price stays the same.
+
+## Ask the agent
+
+The owner can write to the bot in plain words: *Which products make the least profit?*, *What is running out?*,
+*Which prices changed lately?* The AI only works out what is being asked (`lib/ask.ts`). Code writes the answer from
+the shop's own records, so no number is invented.
+
+**Supplier research** (`lib/supplier-search.ts`) runs only when the owner asks, for example *give me a cheap supplier
+for earbuds* or *find a wholesaler for graphics cards in Dubai*. It searches the USA, Hong Kong, the UAE, the UK, India
+and the wider web, or one named place, then lists up to five suppliers with phone, email, address and the price their
+own site shows. Details that are not published say "not listed". Limits: 12 searches a day, and the same question is
+answered from memory for 24 hours. The suppliers are not vetted; the owner should check them before paying.
+
+**Reminders and reports.** Unanswered cards bring one reminder a day until the owner decides, plus a daily summary and a
+Friday report.
 
 ## Paper bills and PDFs
 
@@ -74,21 +108,18 @@ out an unusually big change (40% or more). File rules are in `lib/bill-file.ts`.
   - **Approve**: the best price (see below).
   - **Market**: the market price. When that is too low for the minimum margin, it becomes **Near market**:
     the closest price that still keeps the margin.
-  - **Split**: halfway between today's price and the updated one, when there is no useful market price.
-  - Only one of Market and Split is shown, and only when it is at least 5% away from both other prices, so
-    every button is a real choice. The card shows the profit per item at each price.
-  - **Keep**: today's price stays (raised only if it would break the minimum margin); the stored cost is updated.
+  - **Split**: halfway between today's price and the updated one.
+  - **Keep**: today's price stays; the stored cost is updated. Split and Keep may go under the minimum margin, and the
+    card then says so, but they are never below the supplier's price.
   - **Decline**: nothing changes, not even the stored cost.
 - **Best price: AI chooses, code sets the limits** (`lib/best-price.ts`). Code lists the safe prices: each keeps the
   minimum margin, none is above the market price, and none raises the price by more than the supplier did. The AI
   picks the best one for the shop and its customers and gives a short reason. A price outside the list is refused,
   and code picks (today's margin, up to the market price) when the AI is unavailable. When even the lowest
   profitable price is above the market, that price is used and the card says so.
-- **Never below the supplier's price.** Every suggested price covers the new supplier cost plus the minimum
-  margin. A market price below the supplier's price is shown for information only, and the card says so.
-- **Profit first, then competitors.** No option is ever below the product's minimum margin; when the
-  margin allows, Approve, Split and Keep stay just under the cheapest similar offer found. Market is the
-  exception: it is the typical price, so it can be above the cheapest one.
+- **Never below the supplier's price.** No button sells at a loss. A market price below the supplier's price is shown
+  for information only, and the card says so.
+- **Profit first, then competitors.** The recommended price always keeps the product's minimum margin.
 - **The AI never makes up a number.** It reads messages and picks from the safe prices. All arithmetic is in `lib/pricing.ts`, `lib/decisions.ts` and `lib/psychology.ts`.
   A price is used only if it appears in the exact line the AI quotes, and that line is in the message
   (photos and scans have no text, so there the owner is asked to check).
@@ -112,20 +143,21 @@ out an unusually big change (40% or more). File rules are in `lib/bill-file.ts`.
 - **Accounts (Neon Auth).** Customers sign up and log in from the shop header; every new account
   confirms its email with a 6-digit code. The **seller** is any verified account whose email is in
   `OWNER_EMAILS`; only the seller sees Owner view and the owner panel, and owner APIs check the session.
-- **Seller sign-up.** **Seller login → Seller sign up** (or `/?signup=seller`) creates a seller account and a
-  request. Nobody gets the seller portal by signing up: the owner approves or declines each request in the
-  owner panel (**Seller requests**) and is told on Telegram. `OWNER_EMAILS` accounts are always approved.
+- **Seller sign-up.** **Seller login → Seller sign up** (or `/?signup=seller`) opens the panel at once with **limited
+  access**: the dashboard, price decisions and pasting a supplier message (40 a day for all limited accounts together).
+  Names, email addresses, product edits, team and reports stay with the owner, who can give full access or remove a
+  seller in **Team**. `OWNER_EMAILS` accounts always have full access.
 - **Back button.** Impact, Owner panel and Privacy each have one **Back** button that returns to the previous page.
-- **Offer carousel.** A Christmas sale card plus three product posters (live photos and prices),
-  sliding right to left every 5 seconds without stopping. Edit `promo` and `posters` in `public/config.js`.
-- **One-time codes.** Each visit gets its own code (for example `XMAS-7KQ4P`) from
+- **Poster carousel.** Product posters with live photos and prices, led by a sale card while a sale is running,
+  sliding right to left every 5 seconds without stopping. Edit `promo`, `posters` and `everyday` in `public/config.js`.
+- **One-time codes.** While a sale is running, each visit gets its own code (for example `XMAS-7KQ4P`) from
   `POST /api/store/promo-code`: usable once, expires after `PROMO_CODE_HOURS` or when the sale ends.
 
 ## Setup
 
 ```powershell
 npm install
-copy .env.example .env.local    # fill in the values (see comments in the file)
+copy .env.example .env.local    # fill in the values (see comments in the file); the same file as .dev.vars for Cloudflare
 npm run db:push                 # create tables in Neon
 npm run seed                    # 36 Gulf Volt products (clears demo data)
 npm run dev                     # http://localhost:3000
@@ -136,42 +168,38 @@ npm run gmail:watch             # local stand-in for the scheduler: checks email
 ```
 
 Accounts: enable Neon Auth on the branch (`neon neon-auth enable`), add the site as a trusted domain
-(`neon neon-auth domain add https://YOUR-APP.vercel.app`), require email verification
+(`neon neon-auth domain add https://YOUR-APP.workers.dev`), require email verification
 (`neon neon-auth config email-password update --require-email-verification true`), then set
 `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` and `OWNER_EMAILS`.
 
-## Deploy on Vercel
+## Deploy on Cloudflare
 
-1. Import the repository in Vercel (Next.js defaults), or run `vercel deploy --prod` from this folder.
-2. Add every variable from `.env.example` under Project → Settings → Environment Variables.
-3. With `DATABASE_URL` in `.env.local`: `npm run db:push`, then `npm run seed`.
+1. `npx wrangler login`, then put every setting from `.env.example` in `.dev.vars` (never committed) and upload them:
+   `npx wrangler secret bulk .dev.vars`.
+2. `npm run db:push`, then `npm run seed`.
+3. `npm run build:cf`, then `npx wrangler deploy`.
 4. Register the Telegram webhook once:
    ```powershell
-   Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" -ContentType "application/json" -Body (@{ url = "https://YOUR-APP.vercel.app/api/telegram"; secret_token = $env:TELEGRAM_WEBHOOK_SECRET; allowed_updates = @("message","callback_query") } | ConvertTo-Json)
+   Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" -ContentType "application/json" -Body (@{ url = "https://YOUR-APP.workers.dev/api/telegram"; secret_token = $env:TELEGRAM_WEBHOOK_SECRET; allowed_updates = @("message","callback_query") } | ConvertTo-Json)
    ```
-5. Email checking: Vercel Hobby cron runs once a day (a per-minute schedule is rejected at deploy), so email is
-   checked three ways: (a) **self-driving**: the shop, Impact and owner panel call `POST /api/store/tick` every
-   10 seconds while open, a database claim lets at most one full check run per 10-second window; (b) a daily
-   Vercel cron as a safety net; (c) an external scheduler (cron-job.org), recommended, to
-   `POST https://YOUR-APP.vercel.app/api/cron/gmail` every minute with header
-   `Authorization: Bearer <CRON_SECRET>`. This check asks Gmail first and opens the database only when recent
-   mail matches (plus one full check each hour), so the free Neon and Vercel limits last all month. **Check email now** in `/owner` is the manual backup.
-6. `vercel.json` also schedules the daily summary (18:00 UTC) and the Friday report (Fridays 06:00 UTC).
+
+The schedules are in `wrangler.jsonc` and run in `cf-worker.mjs` with no page open: supplier email every 10 seconds, the
+reminder at 04:00 UTC, the daily summary at 17:55 UTC and the report on Fridays at 06:00 UTC. The quick email check asks
+Gmail first and leaves the database asleep when there is no new mail.
 
 ## Routes
 
 | Route | Who | Check |
 |---|---|---|
-| `GET /api/store/products`, `GET /api/store/history`, `POST /api/store/order`, `POST /api/store/promo-code` | anyone | rate limit; no cost, margin or supplier |
+| `GET /api/store/products`, `GET /api/store/version`, `GET /api/store/history`, `POST /api/store/order`, `POST /api/store/promo-code` | anyone | rate limit; no cost, margin or supplier |
 | `GET/POST /api/auth/*`, `GET /api/me` | anyone | Neon Auth session cookie |
-| `POST /api/store/tick` | anyone | self-driving email check; one per 10 s window, returns nothing about the mailbox |
-| `POST /api/seller/apply` | signed-in, email-verified user | files a seller request; the owner decides |
+| `POST /api/seller/apply` | signed-in, email-verified user | opens limited seller access; the owner can raise or remove it |
 | `GET/POST /api/owner/sellers` | seller | approve, decline or remove seller access |
 | `GET/POST /api/owner/pending`, `GET /api/owner/insights`, `POST /api/ingest/email` | seller or judge login | session; judges get no private details |
 | `POST /api/store/product-save`, `POST /api/owner/reset` | seller | seller session (or `x-owner-key` for scripts) |
 | `POST /api/telegram` | Telegram | `x-telegram-bot-api-secret-token`; only `OWNER_CHAT_ID` and joined demo judges may send files or press buttons |
 | `GET/POST /api/whatsapp` | Meta | verify token; `X-Hub-Signature-256`; sender in `WHATSAPP_ALLOWED_NUMBERS` |
-| `GET/POST /api/cron/gmail`, `GET /api/cron/friday-report`, `GET /api/cron/daily-summary` | scheduler or seller | `Authorization: Bearer CRON_SECRET` or seller session |
+| `GET/POST /api/cron/gmail`, `GET /api/cron/remind`, `GET /api/cron/friday-report`, `GET /api/cron/daily-summary` | scheduler or seller | `Authorization: Bearer CRON_SECRET` or seller session |
 
 ## Layout
 
@@ -197,12 +225,12 @@ tests/             unit tests (`npm test`)
   near the market price where enough similar products were found. Set real costs in Owner view or in `lib/seed-data.ts`.
 - Login emails use Neon's shared sender (fine for a demo); production should use your own SMTP.
 - The in-memory rate limit is per server instance: it slows abuse but is not a global limit.
-- WhatsApp handles text only. Use Telegram or email for photos and PDFs.
+- WhatsApp: the code for text messages is ready (`app/api/whatsapp`), but it is not connected in the live demo.
 
 ## Judge login on the website
 
-A limited seller login for demo judges. The judge account signs up under **Seller login → Seller sign up**;
-the owner then picks **Judge access** in Owner panel → **Team**. A judge can use the dashboard, decide on
+Judges can sign up under **Seller login → Seller sign up** and get the limited panel at once; no approval is needed.
+A judge can use the dashboard, decide on
 prices, check email and paste a supplier message. The server refuses product edits, the team list, reports
 and reset, and hides email addresses, sender names and activity details. The login can be shared: it cannot
 change its own password or email.

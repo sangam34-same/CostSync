@@ -104,6 +104,11 @@ export function cardText(
   if (rec?.reason) lines.push(`${rec.byAi ? "🤖 AI: " : "💡 "}<i>${escapeHtml(rec.reason)}</i>`);
   else if (rec?.adjusted) lines.push(`<i>${escapeHtml(rec.adjusted)}</i>`);
 
+  // The owner may choose less profit, but should see it.
+  const offers = p.options ? offeredChoices(p.options) : [];
+  const thin = ([["split", "Split"], ["absorb", "Keep"]] as const).filter(([d]) => offers.includes(d) && p.options![d].belowMin);
+  if (thin.length) lines.push(`⚠️ <i>${thin.map(([d, name]) => `${name} leaves ${p.options![d].marginPct.toFixed(1)}%`).join(", ")}: under your ${minMarginPct != null ? `${minMarginPct}% ` : ""}minimum margin</i>`);
+
   if (market?.typical != null) {
     lines.push(`📊 <b>Market price: ${money(market.typical)}</b> · ${market.count} similar, ${money(market.lowest!)} to ${money(market.highest!)}`);
     const m = p.options?.market;
@@ -136,21 +141,23 @@ type ButtonStyle = "success" | "primary" | "danger";
 type Button = { text: string; callback_data: string; style?: ButtonStyle };
 
 /**
- * Buttons: the best price on its own green row; one clearly different alternative and today's
- * price in blue; decline in red. offeredChoices() decides which prices are worth a button.
+ * Buttons: the best price on its own green row; halfway and the previous price in blue; the
+ * market price on its own row when it is a real alternative; decline in red. offeredChoices() decides which prices are worth a button.
  */
 export const approvalButtons = (key: string, options?: PriceOptions | null): { inline_keyboard: Button[][] } => {
   const price = (d: Decision) => (options?.[d] ? money(options[d].price) : "");
   const choices = options ? offeredChoices(options) : (["pass", "split", "absorb"] as Decision[]);
   const second: Button[] = [];
-  if (choices.includes("market")) second.push({ text: `${options?.market?.adjusted ? "Near market" : "Market"}  ${price("market")}`, callback_data: `mk:${key}`, style: "primary" });
+  const third: Button[] = [];
+  if (choices.includes("market")) third.push({ text: `${options?.market?.adjusted ? "Near market" : "Market"}  ${price("market")}`, callback_data: `mk:${key}`, style: "primary" });
   if (choices.includes("split")) second.push({ text: `Split  ${price("split")}`, callback_data: `sp:${key}`, style: "primary" });
-  // When today's price is too low for the new cost, this button is the lowest price allowed.
+  // When the previous price is below the supplier's price, this button is the lowest price allowed.
   if (choices.includes("absorb")) second.push({ text: `${options?.absorb.adjusted?.startsWith("raised") ? "Lowest" : "Keep"}  ${price("absorb")}`.trimEnd(), callback_data: `ab:${key}`, style: "primary" });
   return {
     inline_keyboard: [
       [{ text: `✓  Approve ${price("pass")}`.trimEnd(), callback_data: `pa:${key}`, style: "success" }],
       ...(second.length ? [second] : []),
+      ...(third.length ? [third] : []),
       [{ text: "Decline", callback_data: `rj:${key}`, style: "danger" }],
     ],
   };

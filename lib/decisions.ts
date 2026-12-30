@@ -1,14 +1,16 @@
 /**
  * The owner's choices on a cost change. Pure functions.
  *  - pass:   charge the best price (lib/best-price.ts): profitable and not above the market price
- *  - split:  meet halfway between the old and the new price
- *  - absorb: keep the old price; the shop takes the cost change in its margin
+ *  - split:  meet halfway between the old and the best price
+ *  - absorb: keep the previous price; the shop takes the cost change in its margin
+ *            split and absorb may fall under the minimum margin (the card warns), but never under
+ *            the supplier's price: then they move up to the lowest price that keeps the margin
  *  - market: charge the market price (middle price of similar products); when that would break the
  *            minimum margin, the lowest price that still keeps it (the closest safe price to the market)
  *  - reject: (handled elsewhere) nothing changes, not even the stored cost
  * Each option carries the margin it leaves, so the card can warn below the minimum.
  */
-import { marginPct, priceFromCost } from "./pricing";
+import { marginPct, priceFromCost, round2 } from "./pricing";
 import { applyEnding, endingBelow, offerLabel } from "./psychology";
 
 export const DECISIONS = ["pass", "market", "split", "absorb"] as const;
@@ -53,7 +55,7 @@ export type PriceGuard = {
 };
 
 /**
- * The shop's two price rules, used for every proposed and every manual price:
+ * The shop's two price rules, used for every price CostSync suggests:
  *  1. Profit first: never below the minimum margin on the current cost (hard rule).
  *  2. Cheaper than other retailers: below the lowest competitor whenever rule 1 allows it.
  * Competitor and shop prices are both shelf prices including VAT.
@@ -93,14 +95,12 @@ export function priceOptions(input: {
   typicalMarket?: number | null;
 }): PriceOptions {
   const { oldPrice, proposedPrice, newCost, vatPct, minMarginPct, ending, lowestMarket } = input;
-  const lo = Math.min(oldPrice, proposedPrice);
-  const hi = Math.max(oldPrice, proposedPrice);
-  // Halfway, with the shop's price ending, kept between the old and the new price.
-  const split = Math.min(Math.max(applyEnding((oldPrice + proposedPrice) / 2, ending), lo), hi);
   const guard = priceGuard({ cost: newCost, vatPct, minMarginPct, ending, lowestMarket });
 
-  const make = (plain: number): PriceOption => {
-    const { price, adjusted } = guardPrice(plain, guard, minMarginPct);
+  // Shelf prices include VAT, so the supplier's price is compared with VAT added.
+  const costOnShelf = newCost * (1 + vatPct / 100);
+  const make = (plain: number, ownersChoice = false): PriceOption => {
+    const { price, adjusted } = ownersChoice && plain >= costOnShelf ? { price: plain, adjusted: null } : guardPrice(plain, guard, minMarginPct);
     const m = marginPct(price, newCost, vatPct);
     return {
       price,
@@ -111,7 +111,9 @@ export function priceOptions(input: {
       adjusted,
     };
   };
-  const options: PriceOptions = { pass: make(proposedPrice), split: make(split), absorb: make(oldPrice) };
+  const pass = make(proposedPrice);
+  const absorb = make(oldPrice, true);
+  const options: PriceOptions = { pass, split: make(halfway(absorb.price, pass.price, ending), true), absorb };
   // Highest price with the shop's ending that is not above the market price.
   const market = input.typicalMarket ? endingBelow(input.typicalMarket + 0.01, ending) : null;
   if (market != null) {
@@ -128,22 +130,27 @@ export function priceOptions(input: {
   return options;
 }
 
-/** A third price is offered only when it is at least this far (percent) from the other two. */
+/** Halfway with the shop's price ending; to the cent when that ending would land on one of the two prices. */
+function halfway(a: number, b: number, ending: string): number {
+  const nice = applyEnding((a + b) / 2, ending);
+  return nice > Math.min(a, b) + 0.005 && nice < Math.max(a, b) - 0.005 ? nice : round2((a + b) / 2);
+}
+
+/** The market price gets a button only when it is at least this far (percent) from every other button. */
 export const MIN_GAP_PCT = 5;
 
 /**
- * The prices worth asking about, in button order: the updated price, one clear alternative, and
- * today's price. The alternative is the market price, or the halfway price when no market price is
- * known, and only when it is clearly different from both others: nearly equal prices are not a real choice.
+ * The prices to ask about, in button order: the best price, halfway, the previous price, and the
+ * market price when it is clearly different from the others. Two buttons never show the same price.
  */
 export function offeredChoices(options: PriceOptions): Decision[] {
-  const { pass, absorb } = options;
+  const { pass, split, absorb } = options;
   const far = (a: number, b: number) => (Math.abs(a - b) / Math.min(a, b)) * 100 >= MIN_GAP_PCT;
-  const other = options.market ? "market" : "split";
-  const price = options[other]!.price;
-  const middle = far(price, pass.price) && far(price, absorb.price) ? other : null;
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
   const choices: Decision[] = ["pass"];
-  if (middle) choices.push(middle);
-  if (Math.abs(pass.price - absorb.price) >= 0.005) choices.push("absorb");
+  if (!same(split.price, pass.price) && !same(split.price, absorb.price)) choices.push("split");
+  if (!same(pass.price, absorb.price)) choices.push("absorb");
+  const market = options.market?.price;
+  if (market != null && choices.every((d) => far(market, options[d]!.price))) choices.push("market");
   return choices;
 }

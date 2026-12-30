@@ -4,7 +4,7 @@
  * OWNER_EMAILS and has been verified with an emailed code.
  */
 import { createNeonAuth } from "@neon/auth/next/server";
-import { isOwnerEmail, sellerStatus, type SellerStatus } from "./sellers";
+import { hasLimitedAccess, isOwnerEmail, sellerStatus, type SellerStatus } from "./sellers";
 
 export const auth = createNeonAuth({
   baseUrl: process.env.NEON_AUTH_BASE_URL!,
@@ -18,7 +18,7 @@ export type CurrentUser = {
   emailVerified: boolean;
   /** Seller access: a verified owner email, or a seller the owner approved. */
   isOwner: boolean;
-  /** The limited login for demo judges. Never true together with isOwner. */
+  /** Limited access: demo judges and new sellers. Never true together with isOwner. */
   isJudge: boolean;
   sellerStatus: SellerStatus | null;
 };
@@ -32,7 +32,7 @@ export async function currentUser(): Promise<CurrentUser | null> {
     const email = String(u.email ?? "").toLowerCase();
     const verified = !!u.emailVerified;
     const status: SellerStatus | null = verified && isOwnerEmail(email) ? "approved" : await sellerStatus(email);
-    return { id: String(u.id), name: String(u.name ?? ""), email, emailVerified: verified, isOwner: verified && status === "approved", isJudge: verified && status === "judge", sellerStatus: status };
+    return { id: String(u.id), name: String(u.name ?? ""), email, emailVerified: verified, isOwner: verified && status === "approved", isJudge: verified && hasLimitedAccess(status), sellerStatus: status };
   } catch (e) {
     console.warn("session lookup failed", e);
     return null;

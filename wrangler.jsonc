@@ -1,0 +1,13 @@
+{
+  // Separate Cloudflare copy of CostSync. The Vercel site is not connected to this.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "costsync",
+  "main": "cf-worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "costsync" }],
+  "observability": { "enabled": true },
+  // Supplier email every minute, the reminder of unanswered cards, the daily summary and the Friday report (see cf-worker.mjs).
+  "triggers": { "crons": ["* * * * *", "0 4 * * *", "55 17 * * *", "0 6 * * FRI"] }
+}

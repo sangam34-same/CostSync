@@ -1,6 +1,7 @@
 /** Reads live numbers for the /impact page. Aggregates only: no per-product cost or margin. */
 import { sql } from "drizzle-orm";
 import { db } from "./db";
+import { startedAt } from "./pending";
 import { settings } from "./env";
 import { marginPct } from "./pricing";
 import { channelLabel, summarise, type DecidedChange, type ImpactSummary } from "./impact-math";
@@ -30,7 +31,7 @@ export async function loadImpact(): Promise<Impact> {
 
   const [changes, channelRows, auditRows, productRows, orderRows, recentRows] = await Promise.all([
     db().execute(sql`
-      SELECT c.status, c.decision, c.old_cost, c.new_cost, c.old_price, c.final_price, c.created_at, c.decided_at,
+      SELECT c.status, c.decision, c.old_cost, c.new_cost, c.old_price, c.final_price, ${startedAt} AS created_at, c.decided_at,
              p.units_per_month
         FROM pending_changes c LEFT JOIN products p ON p.sku = c.sku
     `),

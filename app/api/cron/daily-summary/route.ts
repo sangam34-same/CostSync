@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Evening summary on Telegram. Vercel's scheduler calls it once a day (vercel.json, about 18:00
- * UTC; Vercel sends Bearer CRON_SECRET). The seller can also send it on demand with ?force=1.
+ * Evening summary on Telegram. Cloudflare's scheduler calls it at 17:55 UTC (cf-worker.mjs), just
+ * before the old Vercel site tries; the day is claimed in the database, so only one goes out. The seller can also send it on demand with ?force=1.
  * Without force it goes out at most once per shop day.
  */
 async function run(req: Request) {
@@ -22,7 +22,7 @@ async function run(req: Request) {
     return Response.json({ ok: true, sent: false, reason: "already sent today" });
   }
 
-  const base = (env("PUBLIC_BASE_URL") ?? "https://costsync.vercel.app").replace(/\/$/, "");
+  const base = (env("PUBLIC_BASE_URL") ?? "https://costsync.costsync.workers.dev").replace(/\/$/, "");
   await sendOwner(buildSummary(data, (n) => money(n)), {
     reply_markup: base.startsWith("https://") ? { inline_keyboard: [[{ text: "Open dashboard", url: `${base}/owner`, style: "primary" }]] } : undefined,
   });

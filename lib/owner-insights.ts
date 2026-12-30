@@ -8,6 +8,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "./db";
+import { startedAt } from "./pending";
 import { settings } from "./env";
 import { marginPct } from "./pricing";
 
@@ -50,6 +51,8 @@ export type HistoryRow = {
   profitPerUnitBefore: number;
   profitPerUnitAfter: number;
   monthlyProfitChange: number | null;
+  /** The part of that change that comes from the new shop price alone, without the supplier's cost change. */
+  monthlyPriceEffect: number | null;
   source: string;
   supplier: string | null;
   by: string | null;
@@ -151,7 +154,7 @@ export function buildInsights(input: {
     out.push({
       level: old ? "watch" : "info",
       title: `${agent.waiting} price proposal${agent.waiting > 1 ? "s" : ""} waiting for you`,
-      detail: old ? `The oldest has waited ${Math.round(agent.oldestWaitingHours ?? 0)} hours. Proposals expire after 48 hours.` : "Open the Approvals tab or tap a button in Telegram.",
+      detail: old ? `The oldest has waited ${Math.round(agent.oldestWaitingHours ?? 0)} hours. You get a reminder every day until you decide.` : "Open the Approvals tab or tap a button in Telegram.",
     });
   }
 
@@ -238,7 +241,7 @@ export async function loadDashboard(fmt: (n: number) => string = (n) => n.toFixe
       SELECT c.id, c.sku, p.name, c.decision, c.status, c.old_price, c.final_price, c.old_cost, c.new_cost, c.source, c.supplier,
              p.units_per_month, p.min_margin_pct,
              (extract(epoch from c.decided_at) * 1000)::float8 AS decided_ms,
-             (extract(epoch from c.created_at) * 1000)::float8 AS created_ms,
+             (extract(epoch from ${startedAt}) * 1000)::float8 AS created_ms,
              (SELECT a.actor FROM audit_log a WHERE a.details->>'pending_id' = c.id AND a.event LIKE 'price_%' ORDER BY a.id DESC LIMIT 1) AS by
         FROM pending_changes c LEFT JOIN products p ON p.sku = c.sku
        WHERE c.status IN ('approved', 'rejected') ORDER BY c.decided_at DESC LIMIT 200`),
@@ -252,10 +255,10 @@ export async function loadDashboard(fmt: (n: number) => string = (n) => n.toFixe
              count(*) FILTER (WHERE status = 'rejected')::int AS declined,
              count(*) FILTER (WHERE status = 'expired')::int AS expired,
              count(*) FILTER (WHERE status = 'pending')::int AS waiting,
-             (extract(epoch from now() - min(created_at) FILTER (WHERE status = 'pending')) / 3600)::float8 AS oldest_hours,
-             (avg(extract(epoch from decided_at - created_at)) FILTER (WHERE status IN ('approved', 'rejected')) / 60)::float8 AS avg_minutes,
+             (extract(epoch from now() - min(started) FILTER (WHERE status = 'pending')) / 3600)::float8 AS oldest_hours,
+             (avg(extract(epoch from decided_at - started)) FILTER (WHERE status IN ('approved', 'rejected')) / 60)::float8 AS avg_minutes,
              (SELECT count(*)::int FROM audit_log WHERE event = 'extracted') AS emails
-        FROM pending_changes`),
+        FROM (SELECT status, decided_at, ${startedAt} AS started FROM pending_changes c) x`),
   ]);
 
   const today = String(rowsOf(todayRes)[0]?.today ?? new Date().toISOString().slice(0, 10));
@@ -290,6 +293,7 @@ export async function loadDashboard(fmt: (n: number) => string = (n) => n.toFixe
       profitPerUnitBefore: before,
       profitPerUnitAfter: after,
       monthlyProfitChange: approved && units != null ? (after - before) * units : null,
+      monthlyPriceEffect: approved && units != null ? (profitPerUnit(newPrice, oldCost, vat) - before) * units : null,
       source: String(r.source ?? ""),
       supplier: r.supplier == null ? null : String(r.supplier),
       by: r.by == null ? null : String(r.by),
